@@ -1,2 +1,158 @@
+<p align="center">
+  <img src="assets/banners/readme/sisyphus-1280x320-light.svg" alt="sisyphus: an autonomous GitHub issue resolver. Reproduce, fix, verify." width="100%">
+</p>
+
 # sisyphus
+
 An autonomous agent that turns a GitHub issue into a verified pull request. It reproduces the bug with a failing test, fixes it in a Docker sandbox, and only calls an issue resolved when the tests pass with no new failures.
+
+- **Reproduce first.** Before it touches source code, the agent writes a `repro_<name>.py` test that actually fails because of the bug. An import error or "file not found" does not count.
+- **Verified, not claimed.** A run is `resolved` only if, after the last edit, every repro test passes and the full suite shows no failures beyond those that existed before the fix.
+- **Sandboxed.** Code runs in a Docker container with no network, all capabilities dropped and nothing mounted from the host.
+- **Can't game the tests.** Test files and pytest configuration are read-only, and the final patch is checked again after the run.
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/architecture-dark.svg">
+  <img src="docs/architecture/architecture-light.svg" alt="Run lifecycle: setup (fetch issue, clone, build image, start sandbox), agent loop (LLM picks a tool; host tools edit the repo, sandbox tools search and test; test output updates state, nudges and stop checks), output (patch validation, status, optional PR, trajectory log)." width="100%">
+</picture>
+
+1. **Setup.** `issue_fetcher` pulls the issue and its comments, `repo_cloner` clones the repo (optionally at a given commit), `env_builder` builds an image with a copy of the repo and its dependencies installed, and `docker_manager` starts the container.
+2. **Agent loop.** Each step, Claude sees the issue, a repo map, recent tool results and any nudges, then calls tools:
+   - Host tools (`view_file`, `repo_map`, `str_replace`, `create_file`, `revert_changes`) work on the host checkout, which is the source of truth.
+   - Sandbox tools (`search_code`, `find_symbol`, `run_tests`, `run_shell`) run in the container. Host edits are synced in before every command, and test runs first discard anything changed inside the container.
+   - Test output is parsed into failing test ids, `state` tracks edits, repro and baseline failures, `strategy_manager` injects nudges (stuck, no repro, low budget) and `stopping_criteria` decides whether to continue.
+3. **Output.** `patch_validator` builds the final diff (repro files excluded) and rejects patches that touch tests, change pytest config, have syntax errors or exceed 400 changed lines. The run gets a status, a PR is opened only if it is `resolved`, and the full trajectory is saved as JSON.
+
+The run stops when the fix is verified, the agent calls `finish`, the same failure repeats too often, or a budget runs out (steps, cost or time).
+
+## Quick start
+
+Requirements: Python 3.11+, Docker (the daemon running and usable by your user), and an Anthropic API key.
+
+```bash
+git clone https://github.com/udvranto-studio/sisyphus.git
+cd sisyphus
+pip install -e ".[dev]"
+
+export ANTHROPIC_API_KEY=sk-ant-...
+export GITHUB_TOKEN=ghp_...        # optional: higher API rate limits, private repos, --open-pr
+
+agent solve https://github.com/owner/repo/issues/123
+```
+
+`./run.sh solve <issue-url>` does the same without installing the package. Both variables can also go in a `.env` file at the project root. The base sandbox image (`docker/Dockerfile.base`) is built automatically on first use.
+
+### Options
+
+| Flag | Default | Meaning |
+|------|---------|---------|
+| `--commit SHA` | default branch HEAD | Check out this commit before solving |
+| `--max-steps N` | `40` | Maximum agent steps |
+| `--max-cost USD` | `2.0` | Stop once the estimated API cost reaches this |
+| `--timeout SEC` | `1800` | Wall-clock limit for the run |
+| `--open-pr` | off | Push a branch and open a PR if the run is `resolved` (needs `GITHUB_TOKEN` with push access) |
+| `--no-reproduce` | off | Skip the reproduce-first requirement |
+
+### Results
+
+| Status | Meaning | Exit code |
+|--------|---------|-----------|
+| `resolved` | Patch is valid and verified by repro and full-suite test runs after the last edit | `0` |
+| `unverified` | Patch is valid and the agent says it is done, but test evidence is missing | `2` |
+| `unresolved` | No valid patch, the agent gave up, or a budget ran out | `2` |
+
+Everything a run produces goes under `data/`:
+
+```
+data/
+├── repos/                # cloned repositories
+├── patches/              # <run-id>.diff, the final patch
+├── trajectories/         # <run-id>.json, every step, tool call, test run and cost
+└── benchmark_results/    # SWE-bench runs
+```
+
+## Configuration
+
+Defaults live in [`agent/config.py`](agent/config.py). The main settings:
+
+| Setting | Default | Notes |
+|---------|---------|-------|
+| `model` | `claude-sonnet-5-5` | Update the four `price_*` fields if you change it |
+| `max_output_tokens` | `4096` | Per LLM call |
+| `stuck_threshold` | `3` | Nudge after N identical failures, stop after 2N |
+| `tool_output_limit` | `8000` | Characters returned from any tool call |
+| `keep_recent_turns` | `6` | Older tool outputs are compacted to save context |
+| `sandbox_cpus` / `sandbox_memory` / `sandbox_pids` | `2.0` / `4g` / `512` | Container limits |
+| `sandbox_network` | `none` | No network inside the sandbox (dependencies install at image build time) |
+| `command_timeout` | `300` | Seconds per command; full test runs get 3× |
+
+## Safety model
+
+- **Secrets stay on the host.** API keys are never passed into the container, and the GitHub token is removed from the clone's `.git/config` and redacted from error messages.
+- **`.git` is off limits.** File tools reject any path that resolves into `.git` or outside the repo, including through symlinks. Host git calls run with hooks and fsmonitor disabled.
+- **Restricted shell.** `run_shell` takes no shell syntax (no pipes, redirects or `&&`) and allows only `ls`, `cat`, `head`, `tail`, `wc`, `find` (without `-exec` or `-delete`), `python`, `pytest`, `pwd` and read-only git subcommands. Its changes never reach the patch.
+- **Edits are checked.** `str_replace` must match exactly one place, Python edits that would not compile are rejected, and CRLF line endings are kept.
+- **Patch validation at the end.** The patch is checked again whatever the tools allowed, so a bad patch is caught even if a guard was bypassed.
+
+## Evaluation (SWE-bench)
+
+```bash
+pip install -e ".[bench]"
+
+# run the agent on 25 SWE-bench Lite instances (resumable)
+python -m evaluation.benchmark_runner --dataset swebench-lite --limit 25 --run-name my-run
+
+# score predictions with the official harness (printed by the runner), then summarize
+python -m evaluation.metrics data/benchmark_results/my-run --report <harness-report.json>
+
+# group failed runs by cause: stuck_loop, out_of_budget, never_reproduced, regression, ...
+python -m evaluation.trajectory_analyzer data/trajectories --prefix my-run
+```
+
+The agent sees only the problem statement, never the hidden tests. `--dataset swebench-verified` is also supported. Older SWE-bench repos often need specific Python versions that the generic image builder may not handle; for serious runs use SWE-bench's prebuilt per-instance images.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+The tests cover the agent loop, stopping rules, the pytest output parser, the file editor, sandbox sync and the security guards, and run without Docker or an API key.
+
+```
+agent/
+├── main.py            # CLI and run_task()
+├── config.py          # settings, budgets, pricing
+├── core/              # agent loop, state, stopping criteria, nudges
+├── llm/               # Anthropic client and prompts
+├── tools/             # tool schemas and handlers
+├── analysis/          # context building, test output parsing, patch validation
+├── sandbox/           # image builder, container manager, resource limits
+├── github/            # issue fetcher, repo cloner, PR creator
+└── utils/             # cost tracker, trajectory logger, hardened git
+evaluation/            # SWE-bench runner, metrics, trajectory analysis
+docker/                # base sandbox image
+docs/architecture/     # design tokens and the diagram builder
+assets/banners/readme/ # README banner builder
+tests/
+```
+
+The diagram and the banner are generated from one set of design tokens, [`docs/architecture/tokens.json`](docs/architecture/tokens.json), in three layers: primitive → semantic (light/dark) → component. After editing the tokens, rebuild both:
+
+```bash
+python docs/architecture/build_diagram.py
+python assets/banners/readme/build_banner.py
+```
+
+## Limitations
+
+- Only Python repositories with pytest are supported.
+- `--open-pr` pushes to the issue's repository, so it needs push access there (no fork workflow yet).
+- Repos whose dependencies fail to install in the generic image may not run correctly.
+
+## License
+
+[MIT](LICENSE)
