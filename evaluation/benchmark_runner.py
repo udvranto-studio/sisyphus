@@ -1,5 +1,7 @@
 import argparse
 import json
+import shutil
+import subprocess
 import time
 
 from agent.config import Config
@@ -35,13 +37,13 @@ def main():
         if inst.instance_id in done:
             continue
         print(f"\n=== {inst.instance_id} ===")
-        patch = ""
+        patch, image_tag = "", ""
         try:
             owner, name = inst.repo.split("/")
             repo_path, _ = clone_repo(owner, name, cfg.repos_dir / inst.instance_id,
                                       cfg.github_token, inst.base_commit)
             r = run_task(inst.to_issue(), repo_path, cfg, run_id=f"{args.run_name}-{inst.instance_id}")
-            patch = r.patch
+            patch, image_tag = r.patch, r.image_tag
             row = {"instance_id": inst.instance_id, "status": r.status, "reason": r.reason,
                    "verified": r.verified, "steps": r.steps, "cost": r.cost,
                    "patch_chars": len(r.patch), "problems": r.problems}
@@ -55,6 +57,11 @@ def main():
             f.write(json.dumps({"instance_id": inst.instance_id,
                                 "model_name_or_path": cfg.model, "model_patch": patch}) + "\n")
         print(row["status"], row["reason"])
+
+        # Each task leaves a dependency image (often 1 GB+) and a clone: remove them so long runs fit on disk.
+        if image_tag:
+            subprocess.run(["docker", "image", "rm", "-f", image_tag], capture_output=True)
+        shutil.rmtree(cfg.repos_dir / inst.instance_id, ignore_errors=True)
 
     print(f"\nPredictions: {preds_path}")
     print("Score with the official harness, e.g.:\n"

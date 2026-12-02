@@ -35,6 +35,7 @@ class TaskResult:
     summary: str = ""
     problems: list = field(default_factory=list)
     pr_url: str = ""
+    image_tag: str = ""
 
 
 def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str | None = None) -> TaskResult:
@@ -100,7 +101,7 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
         run_id=run_id, status=status,
         reason=outcome.reason, verified=verified, steps=state.step,
         cost=round(cost.total_cost, 4), patch=validation.diff, patch_path=patch_path,
-        summary=summary, problems=validation.problems, pr_url=pr_url,
+        summary=summary, problems=validation.problems, pr_url=pr_url, image_tag=spec.image_tag,
     )
 
 
