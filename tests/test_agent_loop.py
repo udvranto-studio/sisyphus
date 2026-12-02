@@ -66,3 +66,15 @@ def test_unknown_tool_returns_error_and_loop_continues(tmp_path):
     outcome = run_agent(issue, ctx, llm, cost, logger, StrategyManager(ctx.config))
     assert outcome.reason == "agent_finished"
     assert state.finish_status == "give_up"
+
+def test_logger_appends_events_then_saves_one_json(tmp_path):
+    import json
+    log = TrajectoryLogger(tmp_path / "t.json")
+    log.log("a", x=1)
+    log.log("b", x=2)
+    assert [json.loads(l)["kind"] for l in log.events_path.read_text().splitlines()] == ["a", "b"]
+    log.meta["status"] = "done"
+    log.save()
+    saved = json.loads((tmp_path / "t.json").read_text())
+    assert saved["meta"]["status"] == "done" and len(saved["events"]) == 2
+    assert not log.events_path.exists()

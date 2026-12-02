@@ -69,7 +69,7 @@ Everything a run produces goes under `data/`:
 data/
 ├── repos/                # cloned repositories
 ├── patches/              # <run-id>.diff, the final patch
-├── trajectories/         # <run-id>.json, every step, tool call, test run and cost
+├── trajectories/         # <run-id>.json, every step, tool call, test run and cost (<run-id>.events.jsonl while running)
 └── benchmark_results/    # SWE-bench runs
 ```
 
