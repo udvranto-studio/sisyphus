@@ -6,7 +6,7 @@ from pathlib import Path
 
 from agent.analysis.patch_validator import validate_patch
 from agent.config import Config
-from agent.core.agent_loop import run_agent
+from agent.core.agent_loop import RunOutcome, run_agent
 from agent.core.state import AgentState
 from agent.core.strategy_manager import StrategyManager
 from agent.github.issue_fetcher import fetch_issue
@@ -55,6 +55,9 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
             issue, ctx, LLMClient(cfg, cost), cost, logger,
             StrategyManager(cfg), build_repo_map(repo_path, 12000),
         )
+    except Exception as e:  # keep the patch, cost and trajectory of a crashed run
+        outcome = RunOutcome(f"error: {type(e).__name__}: {e}"[:300], state.step)
+        logger.log("stop", reason=outcome.reason)
     finally:
         sandbox.stop()
 

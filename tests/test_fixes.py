@@ -82,6 +82,27 @@ def test_status_and_pr_gating(tmp_path, monkeypatch, finish_status, verified, va
     assert bool(created) == pr
 
 
+def test_crashed_run_keeps_patch_and_trajectory(tmp_path, monkeypatch):
+    def crashing_run_agent(*a, **k):
+        raise RuntimeError("API overloaded")
+
+    monkeypatch.setattr(main_mod, "build_image", lambda *a: NS(image_tag="img"))
+    monkeypatch.setattr(main_mod, "DockerSandbox", lambda *a: NS(start=lambda: None, stop=lambda: None))
+    monkeypatch.setattr(main_mod, "LLMClient", lambda *a: None)
+    monkeypatch.setattr(main_mod, "run_agent", crashing_run_agent)
+    monkeypatch.setattr(main_mod, "validate_patch", lambda repo: Validation(ok=True, diff="diff --git a/x b/x\n+1\n"))
+
+    cfg = Config()
+    for attr in ("trajectories_dir", "patches_dir"):
+        setattr(cfg, attr, tmp_path / attr)
+    (tmp_path / "repo").mkdir()
+    r = main_mod.run_task(NS(repo="r", number=1), tmp_path / "repo", cfg, run_id="t")
+    assert r.status == "unresolved"
+    assert r.reason.startswith("error: RuntimeError: API overloaded")
+    assert Path(r.patch_path).read_text().startswith("diff --git")
+    assert "API overloaded" in (tmp_path / "trajectories_dir" / "t.json").read_text()
+
+
 # --- 5: CRLF -------------------------------------------------------------------------------
 
 def test_crlf_file_keeps_line_endings_and_diff_is_minimal(tmp_path):
