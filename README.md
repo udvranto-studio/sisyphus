@@ -9,7 +9,7 @@ An autonomous agent that turns a GitHub issue into a verified pull request. It r
 - **Reproduce first.** Before it touches source code, the agent writes a `repro_<name>.py` test that actually fails because of the bug. An import error or "file not found" does not count.
 - **Verified, not claimed.** A run is `resolved` only if, after the last edit, every repro test passes and the full suite shows no failures beyond those that existed before the fix.
 - **Sandboxed.** Code runs in a Docker container with no network, all capabilities dropped and nothing mounted from the host.
-- **Can't game the tests.** Test files and pytest configuration are read-only, and the final patch is checked again after the run.
+- **Can't game the tests.** Test files, pytest configuration and any repro test that has already failed are read-only, and the final patch is checked again after the run.
 
 ## How it works
 
