@@ -1,7 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="t d">
 <title id="t">sisyphus</title>
 <desc id="d">sisyphus, an autonomous GitHub issue resolver. A boulder rolls up a ramp through three steps, reproduce, fix and verify, and reaches the top marked resolved.</desc>
-<defs><style>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" style="stop-color: var(--banner-bg-start)"/><stop offset=".55" style="stop-color: var(--banner-bg-mid)"/>
+  <stop offset="1" style="stop-color: var(--banner-bg-end)"/></linearGradient>
+<linearGradient id="headline" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" style="stop-color: var(--banner-headline-start)"/><stop offset="1" style="stop-color: var(--banner-headline-end)"/></linearGradient>
+<linearGradient id="ramp" gradientUnits="userSpaceOnUse" x1="700" y1="262" x2="1170" y2="106">
+  <stop offset="0" style="stop-color: var(--banner-step-0)"/><stop offset=".5" style="stop-color: var(--banner-step-1)"/>
+  <stop offset=".8" style="stop-color: var(--banner-step-2)"/><stop offset="1" style="stop-color: var(--banner-ramp-end)"/></linearGradient>
+<radialGradient id="boulder" cx=".35" cy=".3" r=".8">
+  <stop offset="0" style="stop-color: var(--banner-boulder-start)"/><stop offset="1" style="stop-color: var(--banner-boulder-end)"/></radialGradient>
+<filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+<style>
 /* primitive */
 svg {
   --color-white: #FFFFFF;
@@ -62,35 +74,35 @@ svg {
   --stroke-thin: 1px;
   --stroke-base: 1.5px;
 }
-/* semantic (light) */
+/* semantic (dark) */
 svg {
-  --canvas: var(--color-white);
-  --surface: var(--color-slate-50);
-  --fg: var(--color-slate-900);
-  --fg-muted: var(--color-slate-500);
-  --border: var(--color-slate-300);
-  --connector: var(--color-slate-400);
-  --neutral-bg: var(--color-white);
-  --neutral-border: var(--color-slate-300);
-  --neutral-accent: var(--color-slate-600);
-  --host-bg: var(--color-blue-50);
-  --host-border: var(--color-blue-500);
-  --host-accent: var(--color-blue-700);
-  --sandbox-bg: var(--color-amber-50);
-  --sandbox-border: var(--color-amber-500);
-  --sandbox-accent: var(--color-amber-700);
-  --llm-bg: var(--color-violet-50);
-  --llm-border: var(--color-violet-500);
-  --llm-accent: var(--color-violet-700);
-  --output-bg: var(--color-emerald-50);
-  --output-border: var(--color-emerald-500);
-  --output-accent: var(--color-emerald-700);
-  --success: var(--color-emerald-700);
-  --success-bg: var(--color-emerald-50);
-  --warning: var(--color-amber-700);
-  --warning-bg: var(--color-amber-50);
-  --danger: var(--color-rose-700);
-  --danger-bg: var(--color-rose-50);
+  --canvas: var(--color-github-canvas-dark);
+  --surface: var(--color-github-surface-dark);
+  --fg: var(--color-slate-100);
+  --fg-muted: var(--color-slate-400);
+  --border: var(--color-slate-700);
+  --connector: var(--color-slate-500);
+  --neutral-bg: var(--color-github-canvas-dark);
+  --neutral-border: var(--color-slate-600);
+  --neutral-accent: var(--color-slate-300);
+  --host-bg: var(--color-blue-950);
+  --host-border: var(--color-blue-400);
+  --host-accent: var(--color-blue-300);
+  --sandbox-bg: var(--color-amber-950);
+  --sandbox-border: var(--color-amber-400);
+  --sandbox-accent: var(--color-amber-300);
+  --llm-bg: var(--color-violet-950);
+  --llm-border: var(--color-violet-400);
+  --llm-accent: var(--color-violet-300);
+  --output-bg: var(--color-emerald-950);
+  --output-border: var(--color-emerald-400);
+  --output-accent: var(--color-emerald-300);
+  --success: var(--color-emerald-300);
+  --success-bg: var(--color-emerald-950);
+  --warning: var(--color-amber-300);
+  --warning-bg: var(--color-amber-950);
+  --danger: var(--color-rose-300);
+  --danger-bg: var(--color-rose-950);
 }
 /* component */
 svg {
@@ -133,15 +145,26 @@ svg {
   --size-banner-term: var(--fontSize-lg);
   --weight-banner-headline: var(--fontWeight-bold);
   --size-banner-kicker: var(--fontSize-md);
-  --banner-kicker: var(--host-accent);
-  --banner-ramp: var(--connector);
-  --banner-ground: var(--surface);
-  --banner-boulder: var(--fg);
+  --banner-kicker: var(--llm-accent);
   --banner-boulder-mark: var(--canvas);
   --banner-step: var(--fg-muted);
-  --banner-step-done: var(--success);
   --banner-pill-bg: var(--success-bg);
   --banner-pill-text: var(--success);
+  --banner-bg-start: var(--host-bg);
+  --banner-bg-mid: var(--llm-bg);
+  --banner-bg-end: var(--sandbox-bg);
+  --banner-glow-a: var(--host-border);
+  --banner-glow-b: var(--llm-border);
+  --banner-glow-c: var(--output-border);
+  --banner-headline-start: var(--host-accent);
+  --banner-headline-end: var(--llm-accent);
+  --banner-step-0: var(--sandbox-accent);
+  --banner-step-1: var(--llm-accent);
+  --banner-step-2: var(--host-accent);
+  --banner-ramp-end: var(--output-border);
+  --banner-boulder-start: var(--llm-border);
+  --banner-boulder-end: var(--host-accent);
+  --banner-pill-stroke: var(--output-border);
   --node-neutral-fill: var(--neutral-bg);
   --node-neutral-stroke: var(--neutral-border);
   --node-neutral-kicker: var(--neutral-accent);
@@ -165,19 +188,23 @@ svg {
   --status-danger-text: var(--danger);
 }
 
-.bg { fill: var(--banner-bg); }
+.bg { fill: url(#bg); }
+.glow-a { fill: var(--banner-glow-a); }
+.glow-b { fill: var(--banner-glow-b); }
+.glow-c { fill: var(--banner-glow-c); }
 .kicker { font: var(--weight-kicker) var(--size-banner-kicker) var(--font-ui); fill: var(--banner-kicker);
           letter-spacing: .14em; }
-.headline { font: var(--weight-banner-headline) var(--size-banner-headline) var(--font-code); fill: var(--banner-headline); }
+.headline { font: var(--weight-banner-headline) var(--size-banner-headline) var(--font-code); fill: url(#headline); }
 .body { font: var(--size-banner-body) var(--font-ui); fill: var(--banner-body); }
 .body-sm { font: var(--size-banner-cta) var(--font-ui); fill: var(--banner-body); }
 .rule { stroke: var(--banner-rule); stroke-width: var(--stroke-frame); }
-.ground { fill: var(--banner-ground); }
-.ramp { stroke: var(--banner-ramp); stroke-width: 2; stroke-linecap: round; }
-.step-label { font: var(--size-banner-term) var(--font-code); fill: var(--banner-step); }
-.boulder { fill: var(--banner-boulder); }
+.ground { fill: url(#ramp); opacity: .14; }
+.ramp { stroke: url(#ramp); stroke-width: 5; stroke-linecap: round; }
+.step-dot { stroke: var(--banner-bg); stroke-width: 3; }
+.step-label { font: var(--weight-strong) var(--size-banner-term) var(--font-code); fill: var(--banner-step); }
+.boulder { fill: url(#boulder); }
 .boulder-mark { stroke: var(--banner-boulder-mark); stroke-width: 2.5; stroke-linecap: round; }
-.pill { fill: var(--banner-pill-bg); stroke: var(--banner-pill-text); stroke-width: var(--stroke-node); }
+.pill { fill: var(--banner-pill-bg); stroke: var(--banner-pill-stroke); stroke-width: var(--stroke-node); }
 .pill-text { font: var(--weight-strong) var(--size-banner-term) var(--font-code); fill: var(--banner-pill-text); }
 
 .roller { transform-origin: 0 0; animation: roll 9s cubic-bezier(.45, 0, .35, 1) infinite; }
@@ -197,20 +224,24 @@ svg {
   93% { transform: translate(1164.3px, 88.9px) rotate(1576deg); opacity: 1; }
   97%, 100% { transform: translate(1164.3px, 88.9px) rotate(1576deg); opacity: 0; }
 }
-@keyframes lit0 { 0%, 19% { fill: var(--banner-step); } 20%, 93% { fill: var(--banner-step-done); } 97%, 100% { fill: var(--banner-step); } }
-@keyframes lit1 { 0%, 40% { fill: var(--banner-step); } 41%, 93% { fill: var(--banner-step-done); } 97%, 100% { fill: var(--banner-step); } }
-@keyframes lit2 { 0%, 61% { fill: var(--banner-step); } 62%, 93% { fill: var(--banner-step-done); } 97%, 100% { fill: var(--banner-step); } }
+@keyframes lit0 { 0%, 19% { fill: var(--banner-step); } 20%, 93% { fill: var(--banner-step-0); } 97%, 100% { fill: var(--banner-step); } }
+@keyframes lit1 { 0%, 40% { fill: var(--banner-step); } 41%, 93% { fill: var(--banner-step-1); } 97%, 100% { fill: var(--banner-step); } }
+@keyframes lit2 { 0%, 61% { fill: var(--banner-step); } 62%, 93% { fill: var(--banner-step-2); } 97%, 100% { fill: var(--banner-step); } }
 @keyframes pop { 0%, 76% { opacity: 0; transform: translateY(8px); } 80%, 93% { opacity: 1; transform: none; }
                  97%, 100% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .roller, .dot0, .dot1, .dot2, .resolved { animation: none; }
   .roller { transform: translate(1164.3px, 88.9px); }
-  .dot0, .dot1, .dot2 { fill: var(--banner-step-done); }
+  .dot0 { fill: var(--banner-step-0); }
+  .dot1 { fill: var(--banner-step-1); }
+  .dot2 { fill: var(--banner-step-2); }
+
 }
 
 </style></defs>
 <rect width="1280" height="320" class="bg"/>
+<g filter="url(#blur)" opacity=".35"><circle cx="180" cy="40" r="120" class="glow-a"/><circle cx="560" cy="300" r="110" class="glow-b"/><circle cx="1180" cy="60" r="110" class="glow-c"/></g>
 <text x="96" y="104" class="kicker">AUTONOMOUS GITHUB ISSUE RESOLVER</text>
 <text x="92" y="166" class="headline">sisyphus</text>
 <text x="96" y="210" class="body">Turns a GitHub issue into a verified pull request.</text>
@@ -218,11 +249,11 @@ svg {
 <line x1="640" y1="64" x2="640" y2="256" class="rule"/>
 <path d="M700,262 L1170,106 L1170,262 Z" class="ground"/>
 <line x1="700" y1="262" x2="1170" y2="106" class="ramp"/>
-<circle cx="826.9" cy="219.9" r="5" class="step-dot dot0"/>
+<circle cx="826.9" cy="219.9" r="7" class="step-dot dot0"/>
 <text x="836.4" y="248.4" class="step-label dot0" text-anchor="middle">1 · reproduce</text>
-<circle cx="963.2" cy="174.6" r="5" class="step-dot dot1"/>
+<circle cx="963.2" cy="174.6" r="7" class="step-dot dot1"/>
 <text x="972.7" y="203.1" class="step-label dot1" text-anchor="middle">2 · fix</text>
-<circle cx="1094.8" cy="131.0" r="5" class="step-dot dot2"/>
+<circle cx="1094.8" cy="131.0" r="7" class="step-dot dot2"/>
 <text x="1104.3" y="159.4" class="step-label dot2" text-anchor="middle">3 · verify</text>
 <g class="resolved"><rect x="974" y="48" width="140" height="32" rx="16" class="pill"/><text x="1044" y="69" class="pill-text" text-anchor="middle">✓ resolved</text></g>
 <g class="roller"><circle r="18" class="boulder"/><line x1="0" y1="-12" x2="0" y2="-2" class="boulder-mark"/></g>

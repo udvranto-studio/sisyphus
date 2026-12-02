@@ -1,4 +1,4 @@
-"""Build the animated light README banner from docs/architecture/tokens.json.
+"""Build the animated dark README banner from docs/architecture/tokens.json.
 
     python assets/banners/readme/build_banner.py
 
@@ -52,23 +52,27 @@ def step_keyframes(i):
     # A step lights up when the boulder arrives (the end of its rolling segment) and resets with the loop.
     arrive = [20, 41, 62][i]
     return (f"@keyframes lit{i} {{ 0%, {arrive - 1}% {{ fill: var(--banner-step); }} "
-            f"{arrive}%, 93% {{ fill: var(--banner-step-done); }} 97%, 100% {{ fill: var(--banner-step); }} }}")
+            f"{arrive}%, 93% {{ fill: var(--banner-step-{i}); }} 97%, 100% {{ fill: var(--banner-step); }} }}")
 
 
 STYLES = f"""
-.bg {{ fill: var(--banner-bg); }}
+.bg {{ fill: url(#bg); }}
+.glow-a {{ fill: var(--banner-glow-a); }}
+.glow-b {{ fill: var(--banner-glow-b); }}
+.glow-c {{ fill: var(--banner-glow-c); }}
 .kicker {{ font: var(--weight-kicker) var(--size-banner-kicker) var(--font-ui); fill: var(--banner-kicker);
           letter-spacing: .14em; }}
-.headline {{ font: var(--weight-banner-headline) var(--size-banner-headline) var(--font-code); fill: var(--banner-headline); }}
+.headline {{ font: var(--weight-banner-headline) var(--size-banner-headline) var(--font-code); fill: url(#headline); }}
 .body {{ font: var(--size-banner-body) var(--font-ui); fill: var(--banner-body); }}
 .body-sm {{ font: var(--size-banner-cta) var(--font-ui); fill: var(--banner-body); }}
 .rule {{ stroke: var(--banner-rule); stroke-width: var(--stroke-frame); }}
-.ground {{ fill: var(--banner-ground); }}
-.ramp {{ stroke: var(--banner-ramp); stroke-width: 2; stroke-linecap: round; }}
-.step-label {{ font: var(--size-banner-term) var(--font-code); fill: var(--banner-step); }}
-.boulder {{ fill: var(--banner-boulder); }}
+.ground {{ fill: url(#ramp); opacity: .14; }}
+.ramp {{ stroke: url(#ramp); stroke-width: 5; stroke-linecap: round; }}
+.step-dot {{ stroke: var(--banner-bg); stroke-width: 3; }}
+.step-label {{ font: var(--weight-strong) var(--size-banner-term) var(--font-code); fill: var(--banner-step); }}
+.boulder {{ fill: url(#boulder); }}
 .boulder-mark {{ stroke: var(--banner-boulder-mark); stroke-width: 2.5; stroke-linecap: round; }}
-.pill {{ fill: var(--banner-pill-bg); stroke: var(--banner-pill-text); stroke-width: var(--stroke-node); }}
+.pill {{ fill: var(--banner-pill-bg); stroke: var(--banner-pill-stroke); stroke-width: var(--stroke-node); }}
 .pill-text {{ font: var(--weight-strong) var(--size-banner-term) var(--font-code); fill: var(--banner-pill-text); }}
 
 .roller {{ transform-origin: 0 0; animation: roll {DUR}s cubic-bezier(.45, 0, .35, 1) infinite; }}
@@ -82,13 +86,18 @@ STYLES = f"""
 @media (prefers-reduced-motion: reduce) {{
   .roller, .dot0, .dot1, .dot2, .resolved {{ animation: none; }}
   .roller {{ transform: translate({on_ramp(1, R)[0]:.1f}px, {on_ramp(1, R)[1]:.1f}px); }}
-  .dot0, .dot1, .dot2 {{ fill: var(--banner-step-done); }}
+{"".join(f"  .dot{i} {{ fill: var(--banner-step-{i}); }}" + chr(10) for i in range(3))}
 }}
 """
 
 
 def build() -> str:
-    o = [f'<rect width="{W}" height="{H}" class="bg"/>']
+    o = [f'<rect width="{W}" height="{H}" class="bg"/>',
+         # soft colour glows behind the copy and the ramp
+         '<g filter="url(#blur)" opacity=".35">'
+         '<circle cx="180" cy="40" r="120" class="glow-a"/>'
+         '<circle cx="560" cy="300" r="110" class="glow-b"/>'
+         '<circle cx="1180" cy="60" r="110" class="glow-c"/></g>']
 
     # copy (left column, inside the central safe zone)
     o.append('<text x="96" y="104" class="kicker">AUTONOMOUS GITHUB ISSUE RESOLVER</text>')
@@ -103,7 +112,7 @@ def build() -> str:
 
     for i, (t, label) in enumerate(STEPS):
         x, y = on_ramp(t)
-        o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" class="step-dot dot{i}"/>')
+        o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" class="step-dot dot{i}"/>')
         lx, ly = on_ramp(t, -30)
         o.append(f'<text x="{lx:.1f}" y="{ly:.1f}" class="step-label dot{i}" text-anchor="middle">'
                  f'{i + 1} · {escape(label)}</text>')
@@ -121,8 +130,20 @@ def build() -> str:
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="t d">
 <title id="t">sisyphus</title>
 <desc id="d">sisyphus, an autonomous GitHub issue resolver. A boulder rolls up a ramp through three steps, reproduce, fix and verify, and reaches the top marked resolved.</desc>
-<defs><style>
-{css_tokens("light")}
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" style="stop-color: var(--banner-bg-start)"/><stop offset=".55" style="stop-color: var(--banner-bg-mid)"/>
+  <stop offset="1" style="stop-color: var(--banner-bg-end)"/></linearGradient>
+<linearGradient id="headline" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0" style="stop-color: var(--banner-headline-start)"/><stop offset="1" style="stop-color: var(--banner-headline-end)"/></linearGradient>
+<linearGradient id="ramp" gradientUnits="userSpaceOnUse" x1="{A[0]}" y1="{A[1]}" x2="{B[0]}" y2="{B[1]}">
+  <stop offset="0" style="stop-color: var(--banner-step-0)"/><stop offset=".5" style="stop-color: var(--banner-step-1)"/>
+  <stop offset=".8" style="stop-color: var(--banner-step-2)"/><stop offset="1" style="stop-color: var(--banner-ramp-end)"/></linearGradient>
+<radialGradient id="boulder" cx=".35" cy=".3" r=".8">
+  <stop offset="0" style="stop-color: var(--banner-boulder-start)"/><stop offset="1" style="stop-color: var(--banner-boulder-end)"/></radialGradient>
+<filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+<style>
+{css_tokens("dark")}
 {STYLES}
 </style></defs>
 {chr(10).join(o)}
@@ -131,6 +152,6 @@ def build() -> str:
 
 
 if __name__ == "__main__":
-    path = HERE / "sisyphus-1280x320-light.svg"
+    path = HERE / "sisyphus-1280x320.svg"
     path.write_text(build())
     print(f"wrote {path.relative_to(ROOT)}")

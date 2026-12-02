@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banners/readme/sisyphus-1280x320-light.svg" alt="sisyphus: an autonomous GitHub issue resolver. Reproduce, fix, verify." width="100%">
+  <img src="assets/banners/readme/sisyphus-1280x320.svg" alt="sisyphus: an autonomous GitHub issue resolver. Reproduce, fix, verify." width="100%">
 </p>
 
 # sisyphus
