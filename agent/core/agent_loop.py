@@ -31,7 +31,8 @@ def run_agent(issue, ctx, llm, cost, logger, strategy, repo_map_text: str = "") 
         messages.append({"role": "assistant", "content": resp.content})
 
         text = "\n".join(b.text for b in resp.content if b.type == "text")
-        logger.log("assistant", step=state.step, text=text, cost=round(cost.total_cost, 4))
+        logger.log("assistant", step=state.step, text=text, stop_reason=resp.stop_reason,
+                   cost=round(cost.total_cost, 4))
 
         calls = [b for b in resp.content if b.type == "tool_use"]
         if not calls:

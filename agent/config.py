@@ -14,7 +14,7 @@ DATA = ROOT / "data"
 class Config:
     # model
     model: str = "claude-sonnet-5-5"
-    max_output_tokens: int = 4096
+    max_output_tokens: int = 16000   # thinking counts toward this
 
     # budgets
     max_steps: int = 40

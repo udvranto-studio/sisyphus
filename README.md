@@ -80,7 +80,7 @@ Defaults live in [`agent/config.py`](agent/config.py). The main settings:
 | Setting | Default | Notes |
 |---------|---------|-------|
 | `model` | `claude-sonnet-5-5` | Update the four `price_*` fields if you change it |
-| `max_output_tokens` | `4096` | Per LLM call |
+| `max_output_tokens` | `16000` | Per LLM call |
 | `stuck_threshold` | `3` | Nudge after N identical failures, stop after 2N |
 | `tool_output_limit` | `8000` | Characters returned from any tool call |
 | `sandbox_cpus` / `sandbox_memory` / `sandbox_pids` | `2.0` / `4g` / `512` | Container limits |
