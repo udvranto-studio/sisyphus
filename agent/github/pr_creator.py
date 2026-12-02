@@ -11,7 +11,7 @@ def _git(repo_path, token: str, *args: str) -> str:
     return proc.stdout
 
 
-def create_pr(issue, repo_path, summary: str, token: str, base_branch: str | None = None) -> str:
+def create_pr(issue, repo_path, summary: str, token: str) -> str:
     """Commit the working-tree changes to a new branch, push, and open a PR.
     Requires push access to the repo (use a fork + adjust `head` otherwise)."""
     if not token:
@@ -20,10 +20,9 @@ def create_pr(issue, repo_path, summary: str, token: str, base_branch: str | Non
     api = f"https://api.github.com/repos/{issue.owner}/{issue.repo}"
     headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}"}
 
-    if not base_branch:
-        r = requests.get(api, headers=headers, timeout=30)
-        r.raise_for_status()
-        base_branch = r.json()["default_branch"]
+    r = requests.get(api, headers=headers, timeout=30)
+    r.raise_for_status()
+    base_branch = r.json()["default_branch"]
 
     branch = f"agent/fix-issue-{issue.number}"
     _git(repo_path, token, "checkout", "-b", branch)

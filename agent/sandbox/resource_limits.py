@@ -3,11 +3,11 @@ from dataclasses import dataclass
 
 @dataclass
 class ResourceLimits:
-    cpus: float = 2.0
-    memory: str = "4g"
-    pids: int = 512
-    network: str = "none"
-    command_timeout: int = 300
+    cpus: float
+    memory: str
+    pids: int
+    network: str
+    command_timeout: int
 
     @classmethod
     def from_config(cls, cfg):

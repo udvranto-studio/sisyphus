@@ -64,7 +64,7 @@ def test_status_and_pr_gating(tmp_path, monkeypatch, finish_status, verified, va
         tool_ctx.state.verified = lambda: verified
         return NS(reason="x")
 
-    monkeypatch.setattr(main_mod, "build_image", lambda *a: NS(image_tag="img"))
+    monkeypatch.setattr(main_mod, "build_image", lambda *a: "img")
     monkeypatch.setattr(main_mod, "DockerSandbox", lambda *a: NS(start=lambda: None, stop=lambda: None))
     monkeypatch.setattr(main_mod, "LLMClient", lambda *a: None)
     monkeypatch.setattr(main_mod, "run_agent", fake_run_agent)
@@ -86,7 +86,7 @@ def test_crashed_run_keeps_patch_and_trajectory(tmp_path, monkeypatch):
     def crashing_run_agent(*a, **k):
         raise RuntimeError("API overloaded")
 
-    monkeypatch.setattr(main_mod, "build_image", lambda *a: NS(image_tag="img"))
+    monkeypatch.setattr(main_mod, "build_image", lambda *a: "img")
     monkeypatch.setattr(main_mod, "DockerSandbox", lambda *a: NS(start=lambda: None, stop=lambda: None))
     monkeypatch.setattr(main_mod, "LLMClient", lambda *a: None)
     monkeypatch.setattr(main_mod, "run_agent", crashing_run_agent)
@@ -252,7 +252,7 @@ def sandbox_env(tmp_path):
     subprocess.run(["git", "clone", "-q", str(host), str(image)], check=True)   # == COPY . /workspace
     (image / "pkg" / "_ext.so").write_text("compiled")          # in-place build output (ignored)
     (image / "pkg" / "generated.py").write_text("GEN = 1\n")    # build output not in .gitignore
-    sb = DockerSandbox("img", host, ResourceLimits(), container=LocalContainer(image))
+    sb = DockerSandbox("img", host, ResourceLimits.from_config(Config()), container=LocalContainer(image))
     return host, image, sb, ctx(host, sandbox=sb)
 
 
@@ -365,9 +365,9 @@ def test_build_image_ensures_base_first(monkeypatch, tmp_path):
     repo = make_repo(tmp_path / "r", {"setup.py": "from setuptools import setup\nsetup()\n"})
     fake = FakeDocker(present=[])
     monkeypatch.setattr(env_builder.subprocess, "run", fake)
-    spec = env_builder.build_image(repo, Config())
+    tag = env_builder.build_image(repo, Config())
     tags = [c[c.index("-t") + 1] for c in builds(fake)]
-    assert tags == ["coding-agent-base", spec.image_tag]
+    assert tags == ["coding-agent-base", tag]
 
 
 def test_console_script_points_at_cli():

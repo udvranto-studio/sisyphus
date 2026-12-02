@@ -29,7 +29,7 @@ def parse_issue_url(url: str) -> tuple[str, str, int]:
     return m.group(1), m.group(2), int(m.group(3))
 
 
-def fetch_issue(url: str, token: str = "", max_comments: int = 20) -> Issue:
+def fetch_issue(url: str, token: str = "") -> Issue:
     owner, repo, number = parse_issue_url(url)
     headers = {"Accept": "application/vnd.github+json"}
     if token:
@@ -40,7 +40,7 @@ def fetch_issue(url: str, token: str = "", max_comments: int = 20) -> Issue:
     r.raise_for_status()
     data = r.json()
 
-    c = requests.get(f"{api}/comments", headers=headers, params={"per_page": max_comments}, timeout=30)
+    c = requests.get(f"{api}/comments", headers=headers, params={"per_page": 20}, timeout=30)
     c.raise_for_status()
     comments = [f"{x['user']['login']}: {x['body'][:2000]}" for x in c.json()]
 

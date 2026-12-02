@@ -47,8 +47,8 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
     logger = TrajectoryLogger(cfg.trajectories_dir / f"{run_id}.json")
     state = AgentState(require_repro=cfg.reproduce_first)
 
-    spec = build_image(repo_path, cfg)
-    sandbox = DockerSandbox(spec.image_tag, repo_path, ResourceLimits.from_config(cfg))
+    image_tag = build_image(repo_path, cfg)
+    sandbox = DockerSandbox(image_tag, repo_path, ResourceLimits.from_config(cfg))
     sandbox.start()
     try:
         ctx = ToolContext(repo_path=repo_path, sandbox=sandbox, state=state, config=cfg)
@@ -101,7 +101,7 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
         run_id=run_id, status=status,
         reason=outcome.reason, verified=verified, steps=state.step,
         cost=round(cost.total_cost, 4), patch=validation.diff, patch_path=patch_path,
-        summary=summary, problems=validation.problems, pr_url=pr_url, image_tag=spec.image_tag,
+        summary=summary, problems=validation.problems, pr_url=pr_url, image_tag=image_tag,
     )
 
 
