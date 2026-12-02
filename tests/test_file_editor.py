@@ -46,5 +46,15 @@ def test_repro_files_allowed(tmp_path):
     assert (tmp_path / "repro_bug.py").exists()
 
 
+def test_repro_is_frozen_once_it_reproduced_the_bug(tmp_path):
+    ctx = make_ctx(tmp_path)
+    create_file(ctx, "repro_bug.py", "def test_x():\n    assert False\n")
+    ctx.state.repro_targets.append("repro_bug.py::test_x")
+    out = str_replace_edit(ctx, "/workspace/repro_bug.py", "assert False", "assert True")
+    assert out.startswith("ERROR") and "already reproduced" in out
+    assert "assert False" in (tmp_path / "repro_bug.py").read_text()
+    assert not create_file(ctx, "repro_other.py", "x = 1\n").startswith("ERROR")
+
+
 def test_path_escape_blocked(tmp_path):
     assert create_file(make_ctx(tmp_path), "../evil.py", "x = 1\n").startswith("ERROR")

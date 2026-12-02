@@ -1,18 +1,11 @@
 import hashlib
 import subprocess
-from dataclasses import dataclass
 from pathlib import Path
 
 from agent.config import ROOT
 from agent.utils.git import run_git
 
 BASE_DOCKERFILE = ROOT / "docker" / "Dockerfile.base"
-
-
-@dataclass
-class EnvSpec:
-    language: str
-    image_tag: str
 
 
 def detect_language(repo) -> str:
@@ -60,11 +53,11 @@ def ensure_base_image(cfg) -> None:
         raise RuntimeError(f"building base image '{cfg.base_image}' failed:\n{proc.stderr[-2000:]}")
 
 
-def build_image(repo_path, cfg) -> EnvSpec:
-    """Build (or reuse) an image with the repo's dependencies. Network is available at build time only."""
+def build_image(repo_path, cfg) -> str:
+    """Build (or reuse) an image with the repo's dependencies and return its tag. Network is available at build time only."""
     ensure_base_image(cfg)
     repo_path = Path(repo_path).resolve()
-    language = detect_language(repo_path)
+    detect_language(repo_path)   # raises for unsupported repos
     dockerfile = render_dockerfile(repo_path, cfg.base_image)
 
     sha = run_git("rev-parse", "HEAD", repo=repo_path).stdout.strip()
@@ -72,10 +65,10 @@ def build_image(repo_path, cfg) -> EnvSpec:
     tag = f"coding-agent-env:{key}"
 
     if _image_exists(tag):
-        return EnvSpec(language, tag)
+        return tag
 
     proc = subprocess.run(["docker", "build", "-f", "-", "-t", tag, str(repo_path)],
                           input=dockerfile, text=True, capture_output=True)
     if proc.returncode != 0:
         raise RuntimeError(f"docker build failed:\n{proc.stderr[-2000:]}")
-    return EnvSpec(language, tag)
+    return tag

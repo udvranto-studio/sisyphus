@@ -6,7 +6,7 @@ from pathlib import Path
 
 from agent.analysis.patch_validator import validate_patch
 from agent.config import Config
-from agent.core.agent_loop import run_agent
+from agent.core.agent_loop import RunOutcome, run_agent
 from agent.core.state import AgentState
 from agent.core.strategy_manager import StrategyManager
 from agent.github.issue_fetcher import fetch_issue
@@ -35,6 +35,7 @@ class TaskResult:
     summary: str = ""
     problems: list = field(default_factory=list)
     pr_url: str = ""
+    image_tag: str = ""
 
 
 def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str | None = None) -> TaskResult:
@@ -46,8 +47,8 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
     logger = TrajectoryLogger(cfg.trajectories_dir / f"{run_id}.json")
     state = AgentState(require_repro=cfg.reproduce_first)
 
-    spec = build_image(repo_path, cfg)
-    sandbox = DockerSandbox(spec.image_tag, repo_path, ResourceLimits.from_config(cfg))
+    image_tag = build_image(repo_path, cfg)
+    sandbox = DockerSandbox(image_tag, repo_path, ResourceLimits.from_config(cfg))
     sandbox.start()
     try:
         ctx = ToolContext(repo_path=repo_path, sandbox=sandbox, state=state, config=cfg)
@@ -55,6 +56,9 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
             issue, ctx, LLMClient(cfg, cost), cost, logger,
             StrategyManager(cfg), build_repo_map(repo_path, 12000),
         )
+    except Exception as e:  # keep the patch, cost and trajectory of a crashed run
+        outcome = RunOutcome(f"error: {type(e).__name__}: {e}"[:300], state.step)
+        logger.log("stop", reason=outcome.reason)
     finally:
         sandbox.stop()
 
@@ -97,7 +101,7 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
         run_id=run_id, status=status,
         reason=outcome.reason, verified=verified, steps=state.step,
         cost=round(cost.total_cost, 4), patch=validation.diff, patch_path=patch_path,
-        summary=summary, problems=validation.problems, pr_url=pr_url,
+        summary=summary, problems=validation.problems, pr_url=pr_url, image_tag=image_tag,
     )
 
 

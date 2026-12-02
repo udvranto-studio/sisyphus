@@ -7,18 +7,12 @@ class StrategyManager:
     def __init__(self, cfg):
         self.cfg = cfg
 
-    def phase(self, state) -> str:
-        if self.cfg.reproduce_first and not state.reproduced and state.source_edits == 0:
-            return "reproduce"
-        if state.verified():
-            return "done"
-        return "fix"
-
     def nudge(self, state) -> str | None:
         same = state.consecutive_same_failure()
         if same >= self.cfg.stuck_threshold:
             return STUCK_NUDGE.format(n=same)
-        if self.phase(state) == "reproduce" and state.step >= 8:
+        still_reproducing = self.cfg.reproduce_first and not state.reproduced and state.source_edits == 0
+        if still_reproducing and state.step >= 8:
             return NO_REPRO_NUDGE
         remaining = self.cfg.max_steps - state.step
         if remaining <= 5:

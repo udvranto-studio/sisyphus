@@ -9,7 +9,7 @@ An autonomous agent that turns a GitHub issue into a verified pull request. It r
 - **Reproduce first.** Before it touches source code, the agent writes a `repro_<name>.py` test that actually fails because of the bug. An import error or "file not found" does not count.
 - **Verified, not claimed.** A run is `resolved` only if, after the last edit, every repro test passes and the full suite shows no failures beyond those that existed before the fix.
 - **Sandboxed.** Code runs in a Docker container with no network, all capabilities dropped and nothing mounted from the host.
-- **Can't game the tests.** Test files and pytest configuration are read-only, and the final patch is checked again after the run.
+- **Can't game the tests.** Test files, pytest configuration and any repro test that has already failed are read-only, and the final patch is checked again after the run.
 
 ## How it works
 
@@ -69,7 +69,7 @@ Everything a run produces goes under `data/`:
 data/
 ├── repos/                # cloned repositories
 ├── patches/              # <run-id>.diff, the final patch
-├── trajectories/         # <run-id>.json, every step, tool call, test run and cost
+├── trajectories/         # <run-id>.json, every step, tool call, test run and cost (<run-id>.events.jsonl while running)
 └── benchmark_results/    # SWE-bench runs
 ```
 
@@ -80,10 +80,9 @@ Defaults live in [`agent/config.py`](agent/config.py). The main settings:
 | Setting | Default | Notes |
 |---------|---------|-------|
 | `model` | `claude-sonnet-5-5` | Update the four `price_*` fields if you change it |
-| `max_output_tokens` | `4096` | Per LLM call |
+| `max_output_tokens` | `16000` | Per LLM call |
 | `stuck_threshold` | `3` | Nudge after N identical failures, stop after 2N |
 | `tool_output_limit` | `8000` | Characters returned from any tool call |
-| `keep_recent_turns` | `6` | Older tool outputs are compacted to save context |
 | `sandbox_cpus` / `sandbox_memory` / `sandbox_pids` | `2.0` / `4g` / `512` | Container limits |
 | `sandbox_network` | `none` | No network inside the sandbox (dependencies install at image build time) |
 | `command_timeout` | `300` | Seconds per command; full test runs get 3× |
@@ -92,7 +91,7 @@ Defaults live in [`agent/config.py`](agent/config.py). The main settings:
 
 - **Secrets stay on the host.** API keys are never passed into the container, and the GitHub token is removed from the clone's `.git/config` and redacted from error messages.
 - **`.git` is off limits.** File tools reject any path that resolves into `.git` or outside the repo, including through symlinks. Host git calls run with hooks and fsmonitor disabled.
-- **Restricted shell.** `run_shell` takes no shell syntax (no pipes, redirects or `&&`) and allows only `ls`, `cat`, `head`, `tail`, `wc`, `find` (without `-exec` or `-delete`), `python`, `pytest`, `pwd` and read-only git subcommands. Its changes never reach the patch.
+- **Disposable shell.** `run_shell` runs bash inside the container, which is the security boundary: no network, no capabilities, its own copy of the repo. Its changes are discarded before each test run and never reach the patch.
 - **Edits are checked.** `str_replace` must match exactly one place, Python edits that would not compile are rejected, and CRLF line endings are kept.
 - **Patch validation at the end.** The patch is checked again whatever the tools allowed, so a bad patch is caught even if a guard was bypassed.
 

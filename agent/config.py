@@ -14,7 +14,7 @@ DATA = ROOT / "data"
 class Config:
     # model
     model: str = "claude-sonnet-5-5"
-    max_output_tokens: int = 4096
+    max_output_tokens: int = 16000   # thinking counts toward this
 
     # budgets
     max_steps: int = 40
@@ -24,7 +24,6 @@ class Config:
 
     # context management
     tool_output_limit: int = 8000     # max chars returned from any tool call
-    keep_recent_turns: int = 6        # older tool outputs get compacted
 
     # Pricing, USD per million tokens. These are Anthropic first-party API rates for the default
     # model (claude-sonnet-5-5, checked 2026-11). Update all four if you change `model`; Bedrock and

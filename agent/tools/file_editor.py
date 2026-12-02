@@ -1,10 +1,12 @@
 import difflib
+import os
 import re
 
 from agent.analysis.patch_validator import (
     EXCLUDE_REPRO, changes_pytest_config, is_repro_path, is_test_path,
 )
-from agent.tools.file_viewer import safe_path
+from agent.core.state import _covers
+from agent.tools.file_viewer import normalize, safe_path
 from agent.utils.git import run_git
 
 PYTEST_CONFIG_MSG = ("changing pytest configuration (e.g. addopts, testpaths, markers) is not allowed: "
@@ -22,11 +24,16 @@ def _write_exact(p, text: str) -> None:
         f.write(text)
 
 
-def _guard(path: str):
+def _guard(path: str, state):
     rel = str(path).replace("\\", "/")
     if is_test_path(rel) and not is_repro_path(rel):
         return ("ERROR: editing or creating test files is not allowed. To reproduce a bug, create a "
                 "file named repro_<name>.py (it can contain pytest-style test functions).")
+    # A repro that already showed the bug is frozen: weakening it would fake the verification.
+    rel = os.path.normpath(normalize(rel))
+    if any(_covers(os.path.normpath(t.split("::")[0]), rel) for t in state.repro_targets):
+        return (f"ERROR: {path} already reproduced the bug and can no longer be changed. "
+                "To test something else, create a new repro_<name>.py file.")
     return None
 
 
@@ -63,7 +70,7 @@ def _snippet(text: str, start_line: int, n_lines: int, context: int = 3) -> str:
 
 
 def str_replace_edit(ctx, path, old_str, new_str):
-    if (msg := _guard(path)):
+    if (msg := _guard(path, ctx.state)):
         return msg
     try:
         p = safe_path(ctx.repo_path, path)
@@ -101,7 +108,7 @@ def str_replace_edit(ctx, path, old_str, new_str):
 
 
 def create_file(ctx, path, content):
-    if (msg := _guard(path)):
+    if (msg := _guard(path, ctx.state)):
         return msg
     try:
         p = safe_path(ctx.repo_path, path)

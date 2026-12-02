@@ -14,6 +14,7 @@ class LLMClient:
             system=system,
             messages=messages,
             tools=tools,
+            cache_control={"type": "ephemeral"},   # the history only grows, so each step reuses the last prefix
         )
         self.cost.add(resp.usage)
         return resp
