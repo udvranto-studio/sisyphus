@@ -64,9 +64,8 @@ TOOL_SCHEMAS = [
            "paths": {"type": "array", "items": {"type": "string"}}},
           ["scope"]),
     _tool("run_shell",
-          "Run a restricted command (ls, cat, head, tail, wc, find, python, pytest, git status/diff/log/show) "
-          "in a disposable copy of the repo. File changes made here are discarded before each test run "
-          "and are NOT part of the patch: use str_replace/create_file to change code.",
+          "Run a bash command in a disposable copy of the repo (no network). File changes made here are "
+          "discarded before each test run and are NOT part of the patch: use str_replace/create_file to change code.",
           {"command": {"type": "string"}}, ["command"]),
     _tool("revert_changes",
           "Discard ALL source changes (reproduction files are kept) to try a different approach."),

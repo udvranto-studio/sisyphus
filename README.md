@@ -91,7 +91,7 @@ Defaults live in [`agent/config.py`](agent/config.py). The main settings:
 
 - **Secrets stay on the host.** API keys are never passed into the container, and the GitHub token is removed from the clone's `.git/config` and redacted from error messages.
 - **`.git` is off limits.** File tools reject any path that resolves into `.git` or outside the repo, including through symlinks. Host git calls run with hooks and fsmonitor disabled.
-- **Restricted shell.** `run_shell` takes no shell syntax (no pipes, redirects or `&&`) and allows only `ls`, `cat`, `head`, `tail`, `wc`, `find` (without `-exec` or `-delete`), `python`, `pytest`, `pwd` and read-only git subcommands. Its changes never reach the patch.
+- **Disposable shell.** `run_shell` runs bash inside the container, which is the security boundary: no network, no capabilities, its own copy of the repo. Its changes are discarded before each test run and never reach the patch.
 - **Edits are checked.** `str_replace` must match exactly one place, Python edits that would not compile are rejected, and CRLF line endings are kept.
 - **Patch validation at the end.** The patch is checked again whatever the tools allowed, so a bad patch is caught even if a guard was bypassed.
 
