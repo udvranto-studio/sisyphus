@@ -18,15 +18,3 @@ def build_initial_message(issue, repo_map_text: str, cfg) -> str:
         instruction=instruction,
     )
 
-
-def compact_history(messages: list, keep_recent: int = 6) -> None:
-    """Replace old, bulky tool results with a placeholder (in place). Structure stays valid."""
-    cutoff = len(messages) - keep_recent * 2
-    for m in messages[1:max(cutoff, 1)]:
-        if m["role"] != "user" or not isinstance(m["content"], list):
-            continue
-        for block in m["content"]:
-            if isinstance(block, dict) and block.get("type") == "tool_result":
-                content = block.get("content", "")
-                if isinstance(content, str) and len(content) > 300:
-                    block["content"] = f"[older output omitted: {len(content)} chars]"

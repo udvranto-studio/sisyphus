@@ -1,7 +1,7 @@
 import time
 from dataclasses import dataclass
 
-from agent.analysis.context_builder import build_initial_message, compact_history, truncate
+from agent.analysis.context_builder import build_initial_message, truncate
 from agent.core.stopping_criteria import check_stop
 from agent.llm.prompts import SYSTEM_PROMPT
 from agent.tools.registry import TOOL_SCHEMAS, execute_tool
@@ -27,7 +27,6 @@ def run_agent(issue, ctx, llm, cost, logger, strategy, repo_map_text: str = "") 
             return RunOutcome(decision.reason, state.step)
 
         state.step += 1
-        compact_history(messages, cfg.keep_recent_turns)
         resp = llm.create(SYSTEM_PROMPT, messages, TOOL_SCHEMAS)
         messages.append({"role": "assistant", "content": resp.content})
 

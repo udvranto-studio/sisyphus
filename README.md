@@ -83,7 +83,6 @@ Defaults live in [`agent/config.py`](agent/config.py). The main settings:
 | `max_output_tokens` | `4096` | Per LLM call |
 | `stuck_threshold` | `3` | Nudge after N identical failures, stop after 2N |
 | `tool_output_limit` | `8000` | Characters returned from any tool call |
-| `keep_recent_turns` | `6` | Older tool outputs are compacted to save context |
 | `sandbox_cpus` / `sandbox_memory` / `sandbox_pids` | `2.0` / `4g` / `512` | Container limits |
 | `sandbox_network` | `none` | No network inside the sandbox (dependencies install at image build time) |
 | `command_timeout` | `300` | Seconds per command; full test runs get 3× |
