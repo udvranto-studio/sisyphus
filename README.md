@@ -42,7 +42,7 @@ export GITHUB_TOKEN=ghp_...        # optional: higher API rate limits, private r
 agent solve https://github.com/owner/repo/issues/123
 ```
 
-`./run.sh solve <issue-url>` does the same without installing the package. Both variables can also go in a `.env` file at the project root. The base sandbox image (`docker/Dockerfile.base`) is built automatically on first use.
+In a terminal, the run shows a live panel: step, cost and time budgets, whether the bug is reproduced and the fix verified, recent tool calls with their results, and what the agent is doing right now. To see it without Docker or an API key, run `python scripts/demo_ui.py` (a scripted model fixing a bug in a throwaway repo). `./run.sh solve <issue-url>` does the same without installing the package. Both variables can also go in a `.env` file at the project root. The base sandbox image (`docker/Dockerfile.base`) is built automatically on first use.
 
 ### Options
 
@@ -54,6 +54,7 @@ agent solve https://github.com/owner/repo/issues/123
 | `--timeout SEC` | `1800` | Wall-clock limit for the run |
 | `--open-pr` | off | Push a branch and open a PR if the run is `resolved` (needs `GITHUB_TOKEN` with push access) |
 | `--no-reproduce` | off | Skip the reproduce-first requirement |
+| `--plain` | off | One line per step instead of the live view (used automatically when output is not a terminal) |
 
 ### Results
 
