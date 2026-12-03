@@ -66,8 +66,9 @@ def test_plain_view_prints_one_line_per_tool(tmp_path):
     view.attach(state, cost, ctx.config)
     run_agent(issue, ctx, llm, cost, logger, StrategyManager(ctx.config))
     lines = out.getvalue().splitlines()
-    assert lines[0].startswith("[ 1] ok   view_file")
-    assert "finish" in lines[1]
+    assert lines[0] == "Model: claude-sonnet-5-5"
+    assert lines[1].startswith("[ 1] ok   view_file")
+    assert "finish" in lines[2]
     assert lines[-1].startswith("Stopped: agent_finished")
 
 

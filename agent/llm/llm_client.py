@@ -18,3 +18,11 @@ class LLMClient:
         )
         self.cost.add(resp.usage)
         return resp
+
+
+def make_llm_client(cfg, cost_tracker):
+    """The client for cfg.provider. Gemini is imported only when used (optional dependency)."""
+    if cfg.provider == "gemini":
+        from agent.llm.gemini_client import GeminiClient
+        return GeminiClient(cfg, cost_tracker)
+    return LLMClient(cfg, cost_tracker)
