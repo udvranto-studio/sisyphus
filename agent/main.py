@@ -12,7 +12,7 @@ from agent.core.strategy_manager import StrategyManager
 from agent.github.issue_fetcher import fetch_issue
 from agent.github.pr_creator import create_pr
 from agent.github.repo_cloner import clone_repo
-from agent.llm.llm_client import LLMClient
+from agent.llm.llm_client import make_llm_client
 from agent.sandbox.docker_manager import DockerSandbox
 from agent.sandbox.env_builder import build_image
 from agent.sandbox.resource_limits import ResourceLimits
@@ -60,7 +60,7 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
         view.attach(state, cost, cfg)
         ctx = ToolContext(repo_path=repo_path, sandbox=sandbox, state=state, config=cfg)
         outcome = run_agent(
-            issue, ctx, LLMClient(cfg, cost), cost, logger,
+            issue, ctx, make_llm_client(cfg, cost), cost, logger,
             StrategyManager(cfg), build_repo_map(repo_path, 12000),
         )
     except Exception as e:  # keep the patch, cost and trajectory of a crashed run
@@ -114,14 +114,19 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
 
 
 def solve(args) -> int:
-    cfg = Config()
+    overrides = {k: v for k, v in (("provider", args.provider), ("model", args.model)) if v}
+    try:
+        cfg = Config(**overrides)
+    except ValueError as e:
+        print(e)
+        return 1
     cfg.max_steps = args.max_steps
     cfg.max_cost_usd = args.max_cost
     cfg.timeout_seconds = args.timeout
     cfg.reproduce_first = not args.no_reproduce
 
-    if not cfg.anthropic_api_key:
-        print("ANTHROPIC_API_KEY is not set (see .env.example)")
+    if not cfg.api_key:
+        print(f"{cfg.api_key_env} is not set (see .env.example)")
         return 1
 
     view = make_view(plain=args.plain)
@@ -153,6 +158,9 @@ def cli():
     s.add_argument("--timeout", type=int, default=1800)
     s.add_argument("--open-pr", action="store_true")
     s.add_argument("--no-reproduce", action="store_true")
+    s.add_argument("--provider", choices=["anthropic", "gemini"], default=None,
+                   help="LLM provider (default: $LLM_PROVIDER or anthropic)")
+    s.add_argument("--model", default=None, help="Model id (default: the provider's default model)")
     s.add_argument("--plain", action="store_true", help="Plain line-by-line output instead of the live view")
 
     args = parser.parse_args()

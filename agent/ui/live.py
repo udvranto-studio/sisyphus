@@ -34,6 +34,7 @@ class LiveView(RunView):
         self.setup: list[list] = []        # [text, done]
         self.state = self.cost = self.cfg = None
         self.started = None
+        self.model = ""
         self.activity: list[dict] = []
         self.current = ""                  # what the agent is doing right now
         self.thought = ""
@@ -86,6 +87,7 @@ class LiveView(RunView):
         with self.lock:
             if kind == "start":
                 self.started = e["t"]
+                self.model = e.get("model", "")
             elif kind == "thinking":
                 self.current = f"Waiting for the model (step {e['step']})"
             elif kind == "assistant":
@@ -137,7 +139,10 @@ class LiveView(RunView):
     def _header(self):
         if not self.issue:
             return Text("Preparing run", style="dim")
-        return Text(clip(self.issue.title, 110), style="bold")
+        header = Text(clip(self.issue.title, 110), style="bold")
+        if self.model:
+            header.append(f"  {self.model}", style="dim")
+        return header
 
     def _setup_list(self):
         lines = [Text.assemble((" ✓ ", "green"), (text, "dim")) for text, done in self.setup if done]

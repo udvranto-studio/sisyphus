@@ -141,6 +141,7 @@ class PlainView(RunView):
         kind = e["kind"]
         if kind == "start":
             self.started = e["t"]
+            self._print(f"Model: {e.get('model', '')}")
         elif kind == "tool":
             outcome, note = describe_result(e["name"], e.get("output", ""), self.state)
             mark = {"ok": "ok  ", "fail": "FAIL", "error": "ERR "}[outcome]

@@ -66,7 +66,7 @@ def test_status_and_pr_gating(tmp_path, monkeypatch, finish_status, verified, va
 
     monkeypatch.setattr(main_mod, "build_image", lambda *a: "img")
     monkeypatch.setattr(main_mod, "DockerSandbox", lambda *a: NS(start=lambda: None, stop=lambda: None))
-    monkeypatch.setattr(main_mod, "LLMClient", lambda *a: None)
+    monkeypatch.setattr(main_mod, "make_llm_client", lambda *a: None)
     monkeypatch.setattr(main_mod, "run_agent", fake_run_agent)
     monkeypatch.setattr(main_mod, "validate_patch", lambda repo: Validation(
         ok=valid, diff="diff --git a/x b/x\n+1\n", problems=[] if valid else ["bad"]))
@@ -88,7 +88,7 @@ def test_crashed_run_keeps_patch_and_trajectory(tmp_path, monkeypatch):
 
     monkeypatch.setattr(main_mod, "build_image", lambda *a: "img")
     monkeypatch.setattr(main_mod, "DockerSandbox", lambda *a: NS(start=lambda: None, stop=lambda: None))
-    monkeypatch.setattr(main_mod, "LLMClient", lambda *a: None)
+    monkeypatch.setattr(main_mod, "make_llm_client", lambda *a: None)
     monkeypatch.setattr(main_mod, "run_agent", crashing_run_agent)
     monkeypatch.setattr(main_mod, "validate_patch", lambda repo: Validation(ok=True, diff="diff --git a/x b/x\n+1\n"))
 
