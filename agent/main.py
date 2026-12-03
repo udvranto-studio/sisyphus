@@ -18,6 +18,7 @@ from agent.sandbox.env_builder import build_image
 from agent.sandbox.resource_limits import ResourceLimits
 from agent.tools.registry import ToolContext
 from agent.tools.repo_map import build_repo_map
+from agent.ui import NullView, RunView, make_view
 from agent.utils.cost_tracker import CostTracker
 from agent.utils.trajectory_logger import TrajectoryLogger
 
@@ -38,19 +39,25 @@ class TaskResult:
     image_tag: str = ""
 
 
-def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str | None = None) -> TaskResult:
+def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str | None = None,
+             view: RunView | None = None) -> TaskResult:
     """Run the agent on an already-cloned repo. Reused by the benchmark runner."""
+    view = view or NullView()
     repo_path = Path(repo_path)
     run_id = run_id or f"{issue.repo}-{issue.number}-{int(time.time())}"
 
     cost = CostTracker(cfg)
     logger = TrajectoryLogger(cfg.trajectories_dir / f"{run_id}.json")
+    logger.listeners.append(view.on_event)
     state = AgentState(require_repro=cfg.reproduce_first)
 
+    view.phase("Building sandbox image")
     image_tag = build_image(repo_path, cfg)
     sandbox = DockerSandbox(image_tag, repo_path, ResourceLimits.from_config(cfg))
+    view.phase("Starting sandbox")
     sandbox.start()
     try:
+        view.attach(state, cost, cfg)
         ctx = ToolContext(repo_path=repo_path, sandbox=sandbox, state=state, config=cfg)
         outcome = run_agent(
             issue, ctx, LLMClient(cfg, cost), cost, logger,
@@ -81,6 +88,7 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
 
     pr_url = ""
     if open_pr and status == "resolved":
+        view.phase("Opening pull request")
         try:
             pr_url = create_pr(issue, repo_path, summary, cfg.github_token)
         except Exception as e:  # PR failure shouldn't lose the result
@@ -116,26 +124,20 @@ def solve(args) -> int:
         print("ANTHROPIC_API_KEY is not set (see .env.example)")
         return 1
 
-    print(f"Fetching issue: {args.issue_url}")
-    issue = fetch_issue(args.issue_url, cfg.github_token)
+    view = make_view(plain=args.plain)
+    with view:
+        view.phase(f"Fetching issue {args.issue_url}")
+        issue = fetch_issue(args.issue_url, cfg.github_token)
+        view.set_issue(issue)
 
-    print(f"Cloning {issue.owner}/{issue.repo} ...")
-    dest = cfg.repos_dir / f"{issue.owner}__{issue.repo}__{issue.number}"
-    repo_path, sha = clone_repo(issue.owner, issue.repo, dest, cfg.github_token, args.commit)
-    print(f"Checked out {sha[:10]}")
+        view.phase(f"Cloning {issue.owner}/{issue.repo}")
+        dest = cfg.repos_dir / f"{issue.owner}__{issue.repo}__{issue.number}"
+        repo_path, sha = clone_repo(issue.owner, issue.repo, dest, cfg.github_token, args.commit)
+        view.phase(f"Checked out {sha[:10]}")
 
-    result = run_task(issue, repo_path, cfg, open_pr=args.open_pr)
+        result = run_task(issue, repo_path, cfg, open_pr=args.open_pr, view=view)
 
-    print("\n" + "=" * 60)
-    print(f"Status:   {result.status} ({result.reason})")
-    print(f"Verified: {result.verified}   Steps: {result.steps}   Cost: ${result.cost}")
-    print(f"Summary:  {result.summary}")
-    if result.problems:
-        print("Problems: " + "; ".join(result.problems))
-    if result.patch_path:
-        print(f"Patch:    {result.patch_path}")
-    if result.pr_url:
-        print(f"PR:       {result.pr_url}")
+    view.show_result(result)
     return 0 if result.status == "resolved" else 2
 
 
@@ -151,6 +153,7 @@ def cli():
     s.add_argument("--timeout", type=int, default=1800)
     s.add_argument("--open-pr", action="store_true")
     s.add_argument("--no-reproduce", action="store_true")
+    s.add_argument("--plain", action="store_true", help="Plain line-by-line output instead of the live view")
 
     args = parser.parse_args()
     sys.exit(solve(args))

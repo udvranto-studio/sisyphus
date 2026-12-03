@@ -27,6 +27,7 @@ def run_agent(issue, ctx, llm, cost, logger, strategy, repo_map_text: str = "") 
             return RunOutcome(decision.reason, state.step)
 
         state.step += 1
+        logger.emit("thinking", step=state.step)
         resp = llm.create(SYSTEM_PROMPT, messages, TOOL_SCHEMAS)
         messages.append({"role": "assistant", "content": resp.content})
 
@@ -47,6 +48,7 @@ def run_agent(issue, ctx, llm, cost, logger, strategy, repo_map_text: str = "") 
 
         results = []
         for call in calls:
+            logger.emit("tool_start", step=state.step, name=call.name, input=call.input)
             output = execute_tool(call.name, call.input, ctx)
             logger.log("tool", step=state.step, name=call.name, input=call.input, output=output[:3000])
             results.append({
