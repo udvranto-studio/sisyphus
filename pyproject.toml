@@ -19,6 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 bench = ["datasets>=2.19.0"]   # SWE-bench evaluation
+gemini = ["google-genai>=3.7.0"]   # --provider gemini
 dev = ["pytest>=8.0.0"]
 
 [project.scripts]
