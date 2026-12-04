@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sisyphus-agent"
-version = "0.1.1"
+version = "0.1.2"
 description = "Autonomous GitHub issue resolver: reproduces a bug, fixes it in a Docker sandbox, and verifies the fix with tests."
 readme = "README.md"
 license = "MIT"
