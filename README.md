@@ -20,7 +20,7 @@ An autonomous agent that turns a GitHub issue into a verified pull request. It r
   <img src="docs/architecture/architecture-light.svg" alt="Run lifecycle: setup (fetch issue, clone, build image, start sandbox), agent loop (LLM picks a tool; host tools edit the repo, sandbox tools search and test; test output updates state, nudges and stop checks), output (patch validation, status, optional PR, trajectory log)." width="100%">
 </picture>
 
-1. **Setup.** `issue_fetcher` pulls the issue and its comments, `repo_cloner` clones the repo (optionally at a given commit), `env_builder` builds an image with a copy of the repo and its dependencies installed, and `docker_manager` starts the container.
+1. **Setup.** `issue_fetcher` pulls the issue and its comments, `repo_cloner` clones the repo (optionally at a given commit), `env_builder` builds an image with a copy of the repo and its dependencies installed, and `docker_manager` starts the container. The full test suite then runs once on the unmodified code, so failures that existed before the fix are known as the baseline even if the model never runs the suite itself.
 2. **Agent loop.** Each step, the model (Claude by default, Gemini, or a local model) sees the issue, a repo map, recent tool results and any nudges, then calls tools:
    - Host tools (`view_file`, `repo_map`, `str_replace`, `create_file`, `revert_changes`) work on the host checkout, which is the source of truth.
    - Sandbox tools (`search_code`, `find_symbol`, `run_tests`, `run_shell`) run in the container. Host edits are synced in before every command, and test runs first discard anything changed inside the container.
@@ -44,7 +44,30 @@ export GITHUB_TOKEN=ghp_...        # optional: higher API rate limits, private r
 agent solve https://github.com/owner/repo/issues/123
 ```
 
-In a terminal, the run shows a live panel: step, cost and time budgets, whether the bug is reproduced and the fix verified, recent tool calls with their results, and what the agent is doing right now. To see it without Docker or an API key, run `python scripts/demo_ui.py` (a scripted model fixing a bug in a throwaway repo). `./run.sh solve <issue-url>` does the same without installing the package. Both variables can also go in a `.env` file at the project root. The base sandbox image (`docker/Dockerfile.base`) is built automatically on first use.
+Run `agent` (or `./run.sh`) with no link to start an interactive session: it shows the agent's name with the provider and model in use, then asks for the issue link:
+
+```
+╭──────────────────────────────────╮
+│  ✻ Sisyphus                      │
+│  autonomous GitHub issue solver  │
+│                                  │
+│  provider  anthropic             │
+│  model     claude-...            │
+╰──────────────────────────────────╯
+GitHub issue link › https://github.com/owner/repo/issues/123
+```
+
+Options work the same way without `solve` (`agent --provider local --max-steps 20`). A run ends with one line saying how it went, followed by the details:
+
+```
+✓ PASSED: issue resolved, fix verified by tests
+! NOT VERIFIED: a patch was made but no test proves it
+✗ FAILED: max_steps; empty patch
+```
+
+Setup errors, such as a link that is not an issue, an issue that does not exist, the GitHub rate limit or a failed clone, end with `✗ FAILED` and the reason instead of a traceback.
+
+In a terminal, the run shows a live panel: step, cost and time budgets, whether the bug is reproduced and the fix verified, recent tool calls with their results, and what the agent is doing right now. To see it without Docker or an API key, run `python scripts/demo_ui.py` (a scripted model fixing a bug in a throwaway repo). `./run.sh` does the same without installing the package (activate the virtualenv first so it finds the dependencies). Both variables can also go in a `.env` file at the project root. The base sandbox image (`docker/Dockerfile.base`) is built automatically on first use.
 
 ### Options
 
@@ -65,7 +88,7 @@ In a terminal, the run shows a live panel: step, cost and time budgets, whether 
 | Status | Meaning | Exit code |
 |--------|---------|-----------|
 | `resolved` | Patch is valid and verified by repro and full-suite test runs after the last edit | `0` |
-| `unverified` | Patch is valid and the agent says it is done, but test evidence is missing | `2` |
+| `unverified` | Patch is valid and the agent says it is done, but test evidence is missing. Usually correct, but review the patch | `2` |
 | `unresolved` | No valid patch, the agent gave up, or a budget ran out | `2` |
 
 Everything a run produces goes under `data/`:
@@ -132,6 +155,25 @@ Models run without a GPU too, but much more slowly. If your machine is too small
    ```
 
 To skip the flags every time, put `LLM_PROVIDER=local` and `LLM_MODEL=qwen2.5-coder:32b` in `.env`.
+
+#### Tuning a model for the agent
+
+Most failures with local models come from the model's settings, not its size. Bake these into a model of your own with an Ollama Modelfile:
+
+```bash
+cat > Modelfile <<'MF'
+FROM qwen2.5-coder:14b
+PARAMETER num_ctx 32768
+PARAMETER temperature 0.6
+PARAMETER presence_penalty 0
+MF
+ollama create coder-agent -f Modelfile
+agent --provider local --model coder-agent --max-steps 20
+```
+
+- **`presence_penalty 0`.** Some models ship with a presence penalty (Qwen 3.5 uses 1.5) that discourages repeating words. Code must repeat names and copy lines exactly, so with it the edits come out garbled and `str_replace` keeps reporting `old_str not found`.
+- **Context.** The history is never trimmed, and a run needs about 7k tokens plus 1k per step. With 32k, keep `--max-steps` near 20; past that Ollama silently drops the start of the conversation, including the issue.
+- **Keep it on the GPU.** `ollama ps` shows the CPU/GPU split; any CPU share makes replies several times slower. Start the server with `OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0` to halve the context's memory. If Ollama still leaves layers on the CPU while GPU memory is free, add `PARAMETER num_gpu 99` to load them all (on an 8 GB card this took a 9.7B model from 24 to 69 tokens/s).
 
 #### Running the model on another machine
 
