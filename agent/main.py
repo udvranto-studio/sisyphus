@@ -125,7 +125,7 @@ def solve(args) -> int:
     cfg.timeout_seconds = args.timeout
     cfg.reproduce_first = not args.no_reproduce
 
-    if not cfg.api_key:
+    if cfg.api_key_required and not cfg.api_key:
         print(f"{cfg.api_key_env} is not set (see .env.example)")
         return 1
 
@@ -158,7 +158,7 @@ def cli():
     s.add_argument("--timeout", type=int, default=1800)
     s.add_argument("--open-pr", action="store_true")
     s.add_argument("--no-reproduce", action="store_true")
-    s.add_argument("--provider", choices=["anthropic", "gemini"], default=None,
+    s.add_argument("--provider", choices=["anthropic", "gemini", "local"], default=None,
                    help="LLM provider (default: $LLM_PROVIDER or anthropic)")
     s.add_argument("--model", default=None, help="Model id (default: the provider's default model)")
     s.add_argument("--plain", action="store_true", help="Plain line-by-line output instead of the live view")
