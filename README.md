@@ -57,7 +57,7 @@ Run `agent` (or `./run.sh`) with no link to start an interactive session: it sho
 GitHub issue link › https://github.com/owner/repo/issues/123
 ```
 
-Options work the same way without `solve` (`agent --provider local --max-steps 20`). A run ends with one line saying how it went, followed by the details:
+The session stays open: after each run it asks for the next link. Ctrl+C cancels a running issue and returns to the prompt; Ctrl+C at the prompt exits. With a link on the command line (`agent solve <url>`) it solves that one issue and exits with the run's exit code, for scripts and CI. Options work the same way without `solve` (`agent --provider local --max-steps 20`). A run ends with one line saying how it went, followed by the details:
 
 ```
 ✓ PASSED: issue resolved, fix verified by tests

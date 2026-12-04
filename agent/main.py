@@ -141,17 +141,23 @@ def solve(args) -> int:
         return 1
 
     show_banner(cfg, plain=args.plain)
-    issue_url = args.issue_url
-    if not issue_url:
+    if args.issue_url:   # one-shot: scripts and CI get the run's exit code
+        return solve_one(args.issue_url, cfg, args)
+
+    # Interactive session: keep asking for issues until Ctrl+C (or Ctrl+D) at the prompt.
+    print("Paste a GitHub issue link to start. Ctrl+C cancels a run; Ctrl+C at the prompt exits.\n")
+    while True:
         try:
             issue_url = input("GitHub issue link › ").strip()
         except (EOFError, KeyboardInterrupt):
+            print("\nBye.")
+            return 0
+        if issue_url:
+            solve_one(issue_url, cfg, args)
             print()
-            return 1
-        if not issue_url:
-            show_failure("no issue link given", plain=args.plain)
-            return 1
 
+
+def solve_one(issue_url: str, cfg: Config, args) -> int:
     view = make_view(plain=args.plain)
     try:
         with view:
