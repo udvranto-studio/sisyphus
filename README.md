@@ -4,6 +4,8 @@
 
 # sisyphus
 
+[![CI](https://github.com/udvranto-studio/sisyphus/actions/workflows/ci.yml/badge.svg)](https://github.com/udvranto-studio/sisyphus/actions/workflows/ci.yml)
+
 An autonomous agent that turns a GitHub issue into a verified pull request. It reproduces the bug with a failing test, fixes it in a Docker sandbox, and only calls an issue resolved when the tests pass with no new failures.
 
 - **Reproduce first.** Before it touches source code, the agent writes a `repro_<name>.py` test that actually fails because of the bug. An import error or "file not found" does not count.
@@ -207,6 +209,16 @@ pytest
 ```
 
 The tests cover the agent loop, stopping rules, the pytest output parser, the file editor, sandbox sync and the security guards, and run without Docker or an API key.
+
+### CI and releases
+
+- **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the tests on Python 3.11 to 3.14 for every pull request and every push to `main`.
+- **Releases** ([`.github/workflows/release.yml`](.github/workflows/release.yml)): to publish a version, set `version` in `pyproject.toml`, commit it, then push a matching tag. The workflow runs the tests, builds the package and creates a GitHub Release with the wheel and source archive attached:
+
+  ```bash
+  git tag v0.2.0
+  git push origin v0.2.0
+  ```
 
 ```
 agent/
