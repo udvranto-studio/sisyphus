@@ -19,7 +19,7 @@ An autonomous agent that turns a GitHub issue into a verified pull request. It r
 </picture>
 
 1. **Setup.** `issue_fetcher` pulls the issue and its comments, `repo_cloner` clones the repo (optionally at a given commit), `env_builder` builds an image with a copy of the repo and its dependencies installed, and `docker_manager` starts the container.
-2. **Agent loop.** Each step, the model (Claude by default, or Gemini) sees the issue, a repo map, recent tool results and any nudges, then calls tools:
+2. **Agent loop.** Each step, the model (Claude by default, Gemini, or a local model) sees the issue, a repo map, recent tool results and any nudges, then calls tools:
    - Host tools (`view_file`, `repo_map`, `str_replace`, `create_file`, `revert_changes`) work on the host checkout, which is the source of truth.
    - Sandbox tools (`search_code`, `find_symbol`, `run_tests`, `run_shell`) run in the container. Host edits are synced in before every command, and test runs first discard anything changed inside the container.
    - Test output is parsed into failing test ids, `state` tracks edits, repro and baseline failures, `strategy_manager` injects nudges (stuck, no repro, low budget) and `stopping_criteria` decides whether to continue.
@@ -29,7 +29,7 @@ The run stops when the fix is verified, the agent calls `finish`, the same failu
 
 ## Quick start
 
-Requirements: Python 3.11+, Docker (the daemon running and usable by your user), and an API key for Anthropic or Google Gemini (see [Using Gemini](#using-gemini)).
+Requirements: Python 3.11+, Docker (the daemon running and usable by your user), and an API key for Anthropic or Google Gemini (see [Using Gemini](#using-gemini)), or a model running on your own machine (see [Using a local model](#using-a-local-model)).
 
 ```bash
 git clone https://github.com/udvranto-studio/sisyphus.git
@@ -54,7 +54,7 @@ In a terminal, the run shows a live panel: step, cost and time budgets, whether 
 | `--timeout SEC` | `1800` | Wall-clock limit for the run |
 | `--open-pr` | off | Push a branch and open a PR if the run is `resolved` (needs `GITHUB_TOKEN` with push access) |
 | `--no-reproduce` | off | Skip the reproduce-first requirement |
-| `--provider NAME` | `anthropic` | `anthropic` or `gemini` (or set `LLM_PROVIDER`) |
+| `--provider NAME` | `anthropic` | `anthropic`, `gemini` or `local` (or set `LLM_PROVIDER`) |
 | `--model ID` | provider default | Model to use (or set `LLM_MODEL`) |
 | `--plain` | off | One line per step instead of the live view (used automatically when output is not a terminal) |
 
@@ -88,14 +88,34 @@ agent solve https://github.com/owner/repo/issues/123 --provider gemini
 
 The default model is `gemini-3.8-flash`. Two things to know about the free tier: Google may use what you send (here, the repository's code) to improve its products, so use it for public code; and its per-minute limits are low, so the client waits and retries when it hits them. Cost is shown as $0 because free-tier prices are used; set the `price_*` fields if you are on the paid tier. The prompts were written for Claude, so results with Gemini can differ.
 
+### Using a local model
+
+The `local` provider runs the agent on a model served from your own machine, with no API key, no per-token cost, and no code leaving the machine. It works with any server that offers an OpenAI-compatible API: Ollama, LM Studio, the llama.cpp server or vLLM. With Ollama:
+
+```bash
+ollama pull qwen2.5-coder:32b
+OLLAMA_CONTEXT_LENGTH=32768 ollama serve      # in another terminal
+agent solve https://github.com/owner/repo/issues/123 --provider local --model qwen2.5-coder:32b
+```
+
+For another server, point `LOCAL_BASE_URL` at it: LM Studio `http://localhost:1234/v1`, llama.cpp `http://localhost:8080/v1`, vLLM `http://localhost:8000/v1` (default: Ollama's `http://localhost:11434/v1`). Set `LOCAL_API_KEY` if the server was started with a key.
+
+What to expect:
+
+- **Model size matters.** Each run takes many tool-calling steps, and small models (7–8B) tend to lose track or send malformed tool calls. Use a model of around 30B or more with good tool-calling support.
+- **Context length.** Ollama gives models a small context window by default, which the agent's history quickly outgrows; set `OLLAMA_CONTEXT_LENGTH` (or the equivalent on your server) to 32k or more.
+- **Tool calling is required.** If the model does not support it, the server says so and the run stops with that error.
+- **Speed.** Replies can be slow; one reply may take up to `local_timeout` (600 s) before the run stops. Cost is shown as $0, so `--max-cost` has no effect; `--max-steps` and `--timeout` still apply.
+
 ## Configuration
 
 Defaults live in [`agent/config.py`](agent/config.py). The main settings:
 
 | Setting | Default | Notes |
 |---------|---------|-------|
-| `provider` | `anthropic` | `anthropic` or `gemini`; also `--provider` or `LLM_PROVIDER` |
-| `model` | provider default | `claude-sonnet-5-5` or `gemini-3.8-flash`; also `--model` or `LLM_MODEL`. Set the four `price_*` fields if you change it |
+| `provider` | `anthropic` | `anthropic`, `gemini` or `local`; also `--provider` or `LLM_PROVIDER` |
+| `model` | provider default | `claude-sonnet-5-5` or `gemini-3.8-flash`; required for `local`. Also `--model` or `LLM_MODEL`. Set the four `price_*` fields if you change it |
+| `local_base_url` | `http://localhost:11434/v1` | OpenAI-compatible server for `local`; also `LOCAL_BASE_URL` |
 | `max_output_tokens` | `16000` | Per LLM call |
 | `stuck_threshold` | `3` | Nudge after N identical failures, stop after 2N |
 | `tool_output_limit` | `8000` | Characters returned from any tool call |
@@ -142,7 +162,7 @@ agent/
 ├── main.py            # CLI and run_task()
 ├── config.py          # settings, budgets, pricing
 ├── core/              # agent loop, state, stopping criteria, nudges
-├── llm/               # Anthropic and Gemini clients, prompts
+├── llm/               # Anthropic, Gemini and local-model clients, prompts
 ├── tools/             # tool schemas and handlers
 ├── analysis/          # context building, test output parsing, patch validation
 ├── sandbox/           # image builder, container manager, resource limits
