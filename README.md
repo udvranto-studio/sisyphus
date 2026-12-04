@@ -90,22 +90,73 @@ The default model is `gemini-3.8-flash`. Two things to know about the free tier:
 
 ### Using a local model
 
-The `local` provider runs the agent on a model served from your own machine, with no API key, no per-token cost, and no code leaving the machine. It works with any server that offers an OpenAI-compatible API: Ollama, LM Studio, the llama.cpp server or vLLM. With Ollama:
+The `local` provider runs the agent on a model served from your own machine, with no API key, no per-token cost, and no code leaving the machine. It works with any server that offers an OpenAI-compatible API: Ollama, LM Studio, the llama.cpp server or vLLM. Docker is still needed, as with every provider, because the repository's code runs in the sandbox.
+
+#### Which hardware you need
+
+The agent takes many tool-calling steps per issue, so the model has to be fairly capable:
+
+| Model size | Example | Memory needed | What to expect |
+|------------|---------|---------------|----------------|
+| ~3B | `qwen2.5-coder:3b` | ~4 GB RAM | Checks that the setup works; rarely solves real issues |
+| 7–14B | `qwen2.5-coder:14b` | 8–16 GB RAM or GPU memory | Sometimes works on simple issues; often loses track |
+| ~30B+ | `qwen2.5-coder:32b` | 24 GB+ GPU memory | Recommended for real use |
+
+Models run without a GPU too, but much more slowly. If your machine is too small for a 30B model, run the model on another machine (see below) or use Gemini's free tier instead.
+
+#### Setup with Ollama
+
+1. Install [Docker](https://docs.docker.com/engine/install/) and [Ollama](https://ollama.com/download).
+2. Download a model:
+
+   ```bash
+   ollama pull qwen2.5-coder:32b
+   ```
+
+3. Start Ollama with a larger context window and leave it running. Ollama's default window is too small for the agent's history:
+
+   ```bash
+   OLLAMA_CONTEXT_LENGTH=32768 ollama serve
+   ```
+
+   If Ollama already runs as a system service, stop it first (`sudo systemctl stop ollama`), or set the variable in the service (`sudo systemctl edit ollama`, then add `Environment="OLLAMA_CONTEXT_LENGTH=32768"`).
+
+4. In another terminal, install the project and run it:
+
+   ```bash
+   python -m venv .venv && source .venv/bin/activate
+   pip install -e .
+   agent solve https://github.com/owner/repo/issues/123 --provider local --model qwen2.5-coder:32b
+   ```
+
+To skip the flags every time, put `LLM_PROVIDER=local` and `LLM_MODEL=qwen2.5-coder:32b` in `.env`.
+
+#### Running the model on another machine
+
+If a stronger machine (a desktop with a GPU, or a cloud server) is available, run the model there and the agent on your own computer:
 
 ```bash
+# on the GPU machine
 ollama pull qwen2.5-coder:32b
-OLLAMA_CONTEXT_LENGTH=32768 ollama serve      # in another terminal
+OLLAMA_HOST=0.0.0.0 OLLAMA_CONTEXT_LENGTH=32768 ollama serve
+
+# on your computer
+export LOCAL_BASE_URL=http://<gpu-machine-ip>:11434/v1
 agent solve https://github.com/owner/repo/issues/123 --provider local --model qwen2.5-coder:32b
 ```
 
-For another server, point `LOCAL_BASE_URL` at it: LM Studio `http://localhost:1234/v1`, llama.cpp `http://localhost:8080/v1`, vLLM `http://localhost:8000/v1` (default: Ollama's `http://localhost:11434/v1`). Set `LOCAL_API_KEY` if the server was started with a key.
+Ollama has no authentication, so keep it reachable only from your own network or over a VPN, never from the open internet.
 
-What to expect:
+#### Other servers
 
-- **Model size matters.** Each run takes many tool-calling steps, and small models (7–8B) tend to lose track or send malformed tool calls. Use a model of around 30B or more with good tool-calling support.
-- **Context length.** Ollama gives models a small context window by default, which the agent's history quickly outgrows; set `OLLAMA_CONTEXT_LENGTH` (or the equivalent on your server) to 32k or more.
+Point `LOCAL_BASE_URL` at the server: LM Studio `http://localhost:1234/v1`, llama.cpp `http://localhost:8080/v1`, vLLM `http://localhost:8000/v1` (default: Ollama's `http://localhost:11434/v1`). Set `LOCAL_API_KEY` if the server was started with a key, and give the model a context window of 32k tokens or more.
+
+#### What to expect
+
 - **Tool calling is required.** If the model does not support it, the server says so and the run stops with that error.
-- **Speed.** Replies can be slow; one reply may take up to `local_timeout` (600 s) before the run stops. Cost is shown as $0, so `--max-cost` has no effect; `--max-steps` and `--timeout` still apply.
+- **Speed.** Replies can be slow; one reply may take up to `local_timeout` (600 s) before the run stops.
+- **Cost.** Shown as $0, so `--max-cost` has no effect; `--max-steps` and `--timeout` still apply.
+- **Results.** The prompts were written for Claude, so local models solve fewer issues.
 
 ## Configuration
 
