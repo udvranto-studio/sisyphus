@@ -185,6 +185,16 @@ def test_preexisting_failures_tolerated_new_ones_not():
     assert not s.verified()
 
 
+def test_preexisting_full_failures_are_not_repeated_failures():
+    s = AgentState()
+    s.record_test(res(1, scope="full", failed=1, failed_ids=["tests/t.py::old"]))   # baseline
+    s.record_test(res(1, scope="full", failed=1, failed_ids=["tests/t.py::old"]))
+    assert s.consecutive_same_failure() == 0
+    s.record_test(res(1, failed=1, failed_ids=["repro_bug.py::t"]), ["repro_bug.py"])
+    s.record_test(res(1, failed=1, failed_ids=["repro_bug.py::t"]), ["repro_bug.py"])
+    assert s.consecutive_same_failure() == 2
+
+
 def test_incomplete_full_run_never_verifies():
     s = AgentState()
     s.record_test(res(1, scope="full", failed=1, failed_ids=["a::x"]))

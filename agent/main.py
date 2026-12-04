@@ -18,7 +18,8 @@ from agent.sandbox.env_builder import build_image
 from agent.sandbox.resource_limits import ResourceLimits
 from agent.tools.registry import ToolContext
 from agent.tools.repo_map import build_repo_map
-from agent.ui import NullView, RunView, make_view
+from agent.tools.test_runner import run_tests
+from agent.ui import NullView, RunView, make_view, show_banner, show_failure
 from agent.utils.cost_tracker import CostTracker
 from agent.utils.trajectory_logger import TrajectoryLogger
 
@@ -59,9 +60,19 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
     try:
         view.attach(state, cost, cfg)
         ctx = ToolContext(repo_path=repo_path, sandbox=sandbox, state=state, config=cfg)
+        # Run the full suite on the untouched code ourselves: small models skip this step, and without
+        # it pre-existing failures can't be told apart from regressions (see AgentState.verified).
+        view.phase("Running the test suite on the unmodified code")
+        try:
+            baseline = run_tests(ctx, scope="full")
+        except Exception:  # no baseline only means the model must run it; not worth losing the run
+            baseline = ""
+        baseline_note = (f"Baseline: the full test suite was already run on the unmodified code. Failures "
+                         f"listed here are pre-existing; do not re-run the suite before editing.\n{baseline}"
+                         if state.baseline_failures is not None else "")
         outcome = run_agent(
             issue, ctx, make_llm_client(cfg, cost), cost, logger,
-            StrategyManager(cfg), build_repo_map(repo_path, 12000),
+            StrategyManager(cfg), build_repo_map(repo_path, 12000), baseline_note,
         )
     except Exception as e:  # keep the patch, cost and trajectory of a crashed run
         outcome = RunOutcome(f"error: {type(e).__name__}: {e}"[:300], state.step)
@@ -129,18 +140,37 @@ def solve(args) -> int:
         print(f"{cfg.api_key_env} is not set (see .env.example)")
         return 1
 
+    show_banner(cfg, plain=args.plain)
+    issue_url = args.issue_url
+    if not issue_url:
+        try:
+            issue_url = input("GitHub issue link › ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 1
+        if not issue_url:
+            show_failure("no issue link given", plain=args.plain)
+            return 1
+
     view = make_view(plain=args.plain)
-    with view:
-        view.phase(f"Fetching issue {args.issue_url}")
-        issue = fetch_issue(args.issue_url, cfg.github_token)
-        view.set_issue(issue)
+    try:
+        with view:
+            view.phase(f"Fetching issue {issue_url}")
+            issue = fetch_issue(issue_url, cfg.github_token)
+            view.set_issue(issue)
 
-        view.phase(f"Cloning {issue.owner}/{issue.repo}")
-        dest = cfg.repos_dir / f"{issue.owner}__{issue.repo}__{issue.number}"
-        repo_path, sha = clone_repo(issue.owner, issue.repo, dest, cfg.github_token, args.commit)
-        view.phase(f"Checked out {sha[:10]}")
+            view.phase(f"Cloning {issue.owner}/{issue.repo}")
+            dest = cfg.repos_dir / f"{issue.owner}__{issue.repo}__{issue.number}"
+            repo_path, sha = clone_repo(issue.owner, issue.repo, dest, cfg.github_token, args.commit)
+            view.phase(f"Checked out {sha[:10]}")
 
-        result = run_task(issue, repo_path, cfg, open_pr=args.open_pr, view=view)
+            result = run_task(issue, repo_path, cfg, open_pr=args.open_pr, view=view)
+    except KeyboardInterrupt:
+        show_failure("interrupted", plain=args.plain)
+        return 130
+    except Exception as e:  # bad link, network, clone or sandbox build: say why instead of a traceback
+        show_failure(f"{type(e).__name__}: {e}", plain=args.plain)
+        return 1
 
     view.show_result(result)
     return 0 if result.status == "resolved" else 2
@@ -151,7 +181,7 @@ def cli():
     sub = parser.add_subparsers(dest="command", required=True)
 
     s = sub.add_parser("solve", help="Resolve a GitHub issue")
-    s.add_argument("issue_url")
+    s.add_argument("issue_url", nargs="?", help="GitHub issue link (asked for when omitted)")
     s.add_argument("--commit", default=None, help="Checkout this commit instead of default branch HEAD")
     s.add_argument("--max-steps", type=int, default=40)
     s.add_argument("--max-cost", type=float, default=2.0)
@@ -163,7 +193,11 @@ def cli():
     s.add_argument("--model", default=None, help="Model id (default: the provider's default model)")
     s.add_argument("--plain", action="store_true", help="Plain line-by-line output instead of the live view")
 
-    args = parser.parse_args()
+    # `agent` and `agent --flags` mean `agent solve`, which asks for the issue link.
+    argv = sys.argv[1:]
+    if not argv or argv[0] not in ("solve", "-h", "--help"):
+        argv = ["solve", *argv]
+    args = parser.parse_args(argv)
     sys.exit(solve(args))
 
 

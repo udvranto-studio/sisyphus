@@ -13,10 +13,14 @@ class RunOutcome:
     steps: int
 
 
-def run_agent(issue, ctx, llm, cost, logger, strategy, repo_map_text: str = "") -> RunOutcome:
+def run_agent(issue, ctx, llm, cost, logger, strategy, repo_map_text: str = "",
+              baseline_note: str = "") -> RunOutcome:
     cfg, state = ctx.config, ctx.state
     started = time.time()
-    messages = [{"role": "user", "content": build_initial_message(issue, repo_map_text, cfg)}]
+    first = build_initial_message(issue, repo_map_text, cfg)
+    if baseline_note:
+        first += "\n\n" + truncate(baseline_note, cfg.tool_output_limit)
+    messages = [{"role": "user", "content": first}]
     logger.log("start", issue=issue.title, model=cfg.model)
     idle_turns = 0
 

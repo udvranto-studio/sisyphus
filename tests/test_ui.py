@@ -90,3 +90,11 @@ def test_live_view_renders_without_a_terminal(tmp_path):
     console.print(view._render())
     text = console.file.getvalue()
     assert "o/r#1" in text and "view_file" in text and "Stopped: agent_finished" in text
+
+
+def test_headline_says_pass_or_fail_and_why():
+    from types import SimpleNamespace as NS
+    from agent.ui.view import headline
+    assert headline(NS(status="resolved", problems=[], reason="finished")).startswith("✓ PASSED")
+    failed = headline(NS(status="unresolved", problems=[], reason="max steps reached"))
+    assert failed.startswith("✗ FAILED") and "max steps reached" in failed

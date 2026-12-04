@@ -11,7 +11,7 @@ from rich.spinner import Spinner
 from rich.table import Table
 from rich.text import Text
 
-from agent.ui.view import RunView, clip, describe_call, describe_result, fmt_duration, nudge_title
+from agent.ui.view import RunView, clip, headline, describe_call, describe_result, fmt_duration, nudge_title
 
 ACTIVITY_ROWS = 10
 MARKS = {
@@ -56,6 +56,8 @@ class LiveView(RunView):
         with self.lock:
             for step in self.setup:
                 step[1] = True
+            if exc[0] is not None and self.setup and self.setup[-1][0] == self.current:
+                self.setup[-1][1] = "failed"   # the setup step that raised
             self.current = ""
         if self.live:
             self.live.refresh()
@@ -145,7 +147,8 @@ class LiveView(RunView):
         return header
 
     def _setup_list(self):
-        lines = [Text.assemble((" ✓ ", "green"), (text, "dim")) for text, done in self.setup if done]
+        lines = [Text.assemble((" ✗ ", "red"), (text, "red")) if done == "failed"
+                 else Text.assemble((" ✓ ", "green"), (text, "dim")) for text, done in self.setup if done]
         return Group(*lines) if lines else Text("")
 
     def _bar(self, label, value_text, fraction):
@@ -252,5 +255,6 @@ class LiveView(RunView):
         if result.pr_url:
             grid.add_row("PR", result.pr_url)
         border = {"resolved": "green", "unverified": "yellow"}.get(result.status, "red")
+        self.console.print(Text(headline(result), style=STATUS_STYLE.get(result.status, "bold red")))
         self.console.print(Panel(grid, title="[bold]Result[/]", title_align="left",
                                  border_style=border, box=box.ROUNDED))

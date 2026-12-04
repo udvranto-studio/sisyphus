@@ -59,8 +59,8 @@ class AgentState:
     def consecutive_same_failure(self) -> int:
         count, last = 0, None
         for run in reversed(self.test_runs[self._baseline:]):
-            if run["ok"]:
-                break
+            if run["ok"] or (run["scope"] == "full" and self._no_new_failures(run)):
+                break   # only pre-existing failures: not a failure of this attempt
             if last is None:
                 last = run["signature"]
             if run["signature"] != last:

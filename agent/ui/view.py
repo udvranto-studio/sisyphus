@@ -40,7 +40,7 @@ def describe_call(name: str, args: dict) -> str:
         scope = args.get("scope", "targeted")
         return "full suite" if scope == "full" else ", ".join(paths) or scope
     if name == "run_shell":
-        return f"$ {args.get('command', '')}"
+        return "$ " + " ".join(str(args.get("command", "")).split())   # one table row, even for scripts
     if name == "finish":
         return str(args.get("status", ""))
     return ""
@@ -158,6 +158,7 @@ class PlainView(RunView):
     def show_result(self, result):
         self._print()
         self._print("=" * 60)
+        self._print(headline(result))
         self._print(f"Status:   {result.status} ({result.reason})")
         self._print(f"Verified: {result.verified}   Steps: {result.steps}   Cost: ${result.cost}")
         self._print(f"Summary:  {result.summary}")
@@ -167,6 +168,52 @@ class PlainView(RunView):
             self._print(f"Patch:    {result.patch_path}")
         if result.pr_url:
             self._print(f"PR:       {result.pr_url}")
+
+
+NAME = "Sisyphus"
+
+
+def headline(result) -> str:
+    """One line saying whether the run passed, and why not when it didn't."""
+    if result.status == "resolved":
+        return "✓ PASSED: issue resolved, fix verified by tests"
+    if result.status == "unverified":
+        return "! NOT VERIFIED: a patch was made but no test proves it"
+    why = "; ".join([result.reason, *result.problems])   # why it stopped, then what's wrong with the patch
+    return f"✗ FAILED: {why}"
+
+
+def _rich_console(plain):
+    if plain or not sys.stdout.isatty():
+        return None
+    try:
+        from rich.console import Console
+    except ImportError:
+        return None
+    return Console()
+
+
+def show_banner(cfg, plain: bool = False):
+    """Agent name plus the provider and model in use, shown once at startup."""
+    console = _rich_console(plain)
+    if console is None:
+        print(f"{NAME}  ·  {cfg.provider} / {cfg.model}\n", flush=True)
+        return
+    from rich.panel import Panel
+    from rich.text import Text
+    body = Text.assemble((f"✻ {NAME}", "bold cyan"), ("\nautonomous GitHub issue solver\n\n", "dim"),
+                         ("provider  ", "dim"), (cfg.provider, "bold"),
+                         ("\nmodel     ", "dim"), (cfg.model, "bold"))
+    console.print(Panel(body, border_style="cyan", expand=False, padding=(0, 2)))
+
+
+def show_failure(reason: str, plain: bool = False):
+    console = _rich_console(plain)
+    if console is None:
+        print(f"✗ FAILED: {reason}", flush=True)
+    else:
+        from rich.text import Text
+        console.print(Text.assemble(("✗ FAILED ", "bold red"), (reason, "red")))
 
 
 def make_view(plain: bool = False) -> RunView:

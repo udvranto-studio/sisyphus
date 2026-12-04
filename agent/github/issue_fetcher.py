@@ -37,6 +37,10 @@ def fetch_issue(url: str, token: str = "") -> Issue:
 
     api = f"https://api.github.com/repos/{owner}/{repo}/issues/{number}"
     r = requests.get(api, headers=headers, timeout=30)
+    if r.status_code == 404:
+        raise ValueError(f"issue {owner}/{repo}#{number} not found (check the link; a private repo needs GITHUB_TOKEN)")
+    if r.status_code in (403, 429):
+        raise ValueError("GitHub API rate limit or access denied (set GITHUB_TOKEN in .env)")
     r.raise_for_status()
     data = r.json()
 
