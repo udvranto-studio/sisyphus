@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from agent.analysis.patch_validator import validate_patch
-from agent.config import Config
+from agent.config import DATA, ROOT, Config
 from agent.core.agent_loop import RunOutcome, run_agent
 from agent.core.state import AgentState
 from agent.core.strategy_manager import StrategyManager
@@ -137,7 +137,11 @@ def solve(args) -> int:
     cfg.reproduce_first = not args.no_reproduce
 
     if cfg.api_key_required and not cfg.api_key:
-        print(f"{cfg.api_key_env} is not set (see .env.example)")
+        env_file = ROOT / ".env" if DATA.parent == ROOT else DATA / ".env"   # where config.py loads it from
+        print(f"{cfg.api_key_env} is not set for provider '{cfg.provider}'.\n"
+              f"Add it to {env_file} as {cfg.api_key_env}=..., or export it in your shell.\n"
+              f"To use a model on your own machine instead: --provider local --model <name> "
+              f"(or LLM_PROVIDER=local and LLM_MODEL=<name> in that file).")
         return 1
 
     show_banner(cfg, plain=args.plain)
