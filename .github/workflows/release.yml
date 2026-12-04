@@ -1,13 +1,15 @@
 name: Release
 
 # Push a tag such as v0.2.0 (matching `version` in pyproject.toml) to publish a GitHub Release
-# with the built package attached.
+# with the built package attached, and the package on PyPI (`pip install sisyphus-agent`).
+# PyPI uses trusted publishing: no token is stored here, PyPI trusts this workflow instead.
 on:
   push:
     tags: ["v*"]
 
 permissions:
   contents: write   # to create the release
+  id-token: write   # to prove to PyPI that this workflow is publishing
 
 jobs:
   release:
@@ -32,6 +34,10 @@ jobs:
         run: |
           pip install build
           python -m build
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true   # a re-run after a failed GitHub release step must not fail here
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}

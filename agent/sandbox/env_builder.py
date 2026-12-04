@@ -2,10 +2,9 @@ import hashlib
 import subprocess
 from pathlib import Path
 
-from agent.config import ROOT
 from agent.utils.git import run_git
 
-BASE_DOCKERFILE = ROOT / "docker" / "Dockerfile.base"
+BASE_DOCKERFILE = Path(__file__).with_name("Dockerfile.base")   # shipped inside the package
 
 
 def detect_language(repo) -> str:
@@ -38,14 +37,14 @@ def _image_exists(tag: str) -> bool:
 
 
 def ensure_base_image(cfg) -> None:
-    """Build the base sandbox image from docker/Dockerfile.base if it is not present yet.
+    """Build the base sandbox image from agent/sandbox/Dockerfile.base if it is not present yet.
     Called by build_image, so every entry point (CLI, benchmark runner, run_task) gets it."""
     if _image_exists(cfg.base_image):
         return
     dockerfile = BASE_DOCKERFILE
     if not dockerfile.is_file():
         raise RuntimeError(f"base image '{cfg.base_image}' is missing and {dockerfile} was not found; "
-                           "install the project from a checkout (`pip install -e .`) or build the image manually")
+                           "reinstall the package or build the image manually")
     print(f"Building base sandbox image '{cfg.base_image}' (first run only) ...")
     proc = subprocess.run(["docker", "build", "-f", str(dockerfile), "-t", cfg.base_image, str(dockerfile.parent)],
                           capture_output=True, text=True)

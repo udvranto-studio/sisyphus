@@ -34,17 +34,25 @@ The run stops when the fix is verified, the agent calls `finish`, the same failu
 Requirements: Python 3.11+, Docker (the daemon running and usable by your user), and an API key for Anthropic or Google Gemini (see [Using Gemini](#using-gemini)), or a model running on your own machine (see [Using a local model](#using-a-local-model)).
 
 ```bash
-git clone https://github.com/udvranto-studio/sisyphus.git
-cd sisyphus
-pip install -e ".[dev]"
+pip install sisyphus-agent
 
 export ANTHROPIC_API_KEY=sk-ant-...
 export GITHUB_TOKEN=ghp_...        # optional: higher API rate limits, private repos, --open-pr
 
-agent solve https://github.com/owner/repo/issues/123
+sisyphus
 ```
 
-Run `agent` (or `./run.sh`) with no link to start an interactive session: it shows the agent's name with the provider and model in use, then asks for the issue link:
+To keep the keys instead of exporting them in every shell, put them in `~/.sisyphus/.env`, one `NAME=value` per line. Runs are saved under `~/.sisyphus/` too. `pipx install sisyphus-agent` installs the command in its own environment.
+
+To work on the code, install from a checkout instead. Settings then go in `.env` at the project root and runs under `data/`:
+
+```bash
+git clone https://github.com/udvranto-studio/sisyphus.git
+cd sisyphus
+pip install -e ".[dev]"
+```
+
+Run `sisyphus` (or `./run.sh` in a checkout) with no link to start an interactive session: it shows the agent's name with the provider and model in use, then asks for the issue link:
 
 ```
 ╭──────────────────────────────────╮
@@ -57,7 +65,7 @@ Run `agent` (or `./run.sh`) with no link to start an interactive session: it sho
 GitHub issue link › https://github.com/owner/repo/issues/123
 ```
 
-The session stays open: after each run it asks for the next link. Ctrl+C cancels a running issue and returns to the prompt; Ctrl+C at the prompt exits. With a link on the command line (`agent solve <url>`) it solves that one issue and exits with the run's exit code, for scripts and CI. Options work the same way without `solve` (`agent --provider local --max-steps 20`). A run ends with one line saying how it went, followed by the details:
+The session stays open: after each run it asks for the next link. Ctrl+C cancels a running issue and returns to the prompt; Ctrl+C at the prompt exits. With a link on the command line (`sisyphus solve <url>`) it solves that one issue and exits with the run's exit code, for scripts and CI. Options work the same way without `solve` (`sisyphus --provider local --max-steps 20`). The older command name `agent` still works. A run ends with one line saying how it went, followed by the details:
 
 ```
 ✓ PASSED: issue resolved, fix verified by tests
@@ -67,7 +75,7 @@ The session stays open: after each run it asks for the next link. Ctrl+C cancels
 
 Setup errors, such as a link that is not an issue, an issue that does not exist, the GitHub rate limit or a failed clone, end with `✗ FAILED` and the reason instead of a traceback.
 
-In a terminal, the run shows a live panel: step, cost and time budgets, whether the bug is reproduced and the fix verified, recent tool calls with their results, and what the agent is doing right now. To see it without Docker or an API key, run `python scripts/demo_ui.py` (a scripted model fixing a bug in a throwaway repo). `./run.sh` does the same without installing the package (activate the virtualenv first so it finds the dependencies). Both variables can also go in a `.env` file at the project root. The base sandbox image (`docker/Dockerfile.base`) is built automatically on first use.
+In a terminal, the run shows a live panel: step, cost and time budgets, whether the bug is reproduced and the fix verified, recent tool calls with their results, and what the agent is doing right now. To see it without Docker or an API key, run `python scripts/demo_ui.py` (a scripted model fixing a bug in a throwaway repo). In a checkout, `./run.sh` does the same without installing the package (activate the virtualenv first so it finds the dependencies). The base sandbox image (`agent/sandbox/Dockerfile.base`, shipped with the package) is built automatically on first use.
 
 ### Options
 
@@ -91,7 +99,7 @@ In a terminal, the run shows a live panel: step, cost and time budgets, whether 
 | `unverified` | Patch is valid and the agent says it is done, but test evidence is missing. Usually correct, but review the patch | `2` |
 | `unresolved` | No valid patch, the agent gave up, or a budget ran out | `2` |
 
-Everything a run produces goes under `data/`:
+Everything a run produces goes under `~/.sisyphus/` (`data/` in a checkout):
 
 ```
 data/
@@ -106,9 +114,9 @@ data/
 Gemini works as a drop-in alternative to Claude, including on Google's free tier:
 
 ```bash
-pip install -e ".[gemini]"
+pip install "sisyphus-agent[gemini]"     # in a checkout: pip install -e ".[gemini]"
 export GEMINI_API_KEY=...          # from Google AI Studio
-agent solve https://github.com/owner/repo/issues/123 --provider gemini
+sisyphus solve https://github.com/owner/repo/issues/123 --provider gemini
 ```
 
 The default model is `gemini-3.8-flash`. Two things to know about the free tier: Google may use what you send (here, the repository's code) to improve its products, so use it for public code; and its per-minute limits are low, so the client waits and retries when it hits them. Cost is shown as $0 because free-tier prices are used; set the `price_*` fields if you are on the paid tier. The prompts were written for Claude, so results with Gemini can differ.
@@ -150,11 +158,11 @@ Models run without a GPU too, but much more slowly. If your machine is too small
 
    ```bash
    python -m venv .venv && source .venv/bin/activate
-   pip install -e .
-   agent solve https://github.com/owner/repo/issues/123 --provider local --model qwen2.5-coder:32b
+   pip install sisyphus-agent
+   sisyphus solve https://github.com/owner/repo/issues/123 --provider local --model qwen2.5-coder:32b
    ```
 
-To skip the flags every time, put `LLM_PROVIDER=local` and `LLM_MODEL=qwen2.5-coder:32b` in `.env`.
+To skip the flags every time, put `LLM_PROVIDER=local` and `LLM_MODEL=qwen2.5-coder:32b` in `.env` (`~/.sisyphus/.env` for a pip install).
 
 #### Tuning a model for the agent
 
@@ -168,7 +176,7 @@ PARAMETER temperature 0.6
 PARAMETER presence_penalty 0
 MF
 ollama create coder-agent -f Modelfile
-agent --provider local --model coder-agent --max-steps 20
+sisyphus --provider local --model coder-agent --max-steps 20
 ```
 
 - **`presence_penalty 0`.** Some models ship with a presence penalty (Qwen 3.5 uses 1.5) that discourages repeating words. Code must repeat names and copy lines exactly, so with it the edits come out garbled and `str_replace` keeps reporting `old_str not found`.
@@ -186,7 +194,7 @@ OLLAMA_HOST=0.0.0.0 OLLAMA_CONTEXT_LENGTH=32768 ollama serve
 
 # on your computer
 export LOCAL_BASE_URL=http://<gpu-machine-ip>:11434/v1
-agent solve https://github.com/owner/repo/issues/123 --provider local --model qwen2.5-coder:32b
+sisyphus solve https://github.com/owner/repo/issues/123 --provider local --model qwen2.5-coder:32b
 ```
 
 Ollama has no authentication, so keep it reachable only from your own network or over a VPN, never from the open internet.
@@ -255,12 +263,14 @@ The tests cover the agent loop, stopping rules, the pytest output parser, the fi
 ### CI and releases
 
 - **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the tests on Python 3.11 to 3.14 for every pull request and every push to `main`.
-- **Releases** ([`.github/workflows/release.yml`](.github/workflows/release.yml)): to publish a version, set `version` in `pyproject.toml`, commit it, then push a matching tag. The workflow runs the tests, builds the package and creates a GitHub Release with the wheel and source archive attached:
+- **Releases** ([`.github/workflows/release.yml`](.github/workflows/release.yml)): to publish a version, set `version` in `pyproject.toml`, commit it, then push a matching tag. The workflow runs the tests, builds the package, publishes it to [PyPI](https://pypi.org/project/sisyphus-agent/) and creates a GitHub Release with the wheel and source archive attached:
 
   ```bash
   git tag v0.2.0
   git push origin v0.2.0
   ```
+
+  PyPI accepts the upload through [trusted publishing](https://docs.pypi.org/trusted-publishers/), so no token is stored in the repository. Set it up once before the first release: on PyPI, under *Your projects → Publishing → Add a new pending publisher*, enter project `sisyphus-agent`, owner `udvranto-studio`, repository `sisyphus` and workflow `release.yml`. A version can be uploaded to PyPI only once, so bump `version` for every release.
 
 ```
 agent/
@@ -270,11 +280,10 @@ agent/
 ├── llm/               # Anthropic, Gemini and local-model clients, prompts
 ├── tools/             # tool schemas and handlers
 ├── analysis/          # context building, test output parsing, patch validation
-├── sandbox/           # image builder, container manager, resource limits
+├── sandbox/           # base image Dockerfile, image builder, container manager, resource limits
 ├── github/            # issue fetcher, repo cloner, PR creator
 └── utils/             # cost tracker, trajectory logger, hardened git
 evaluation/            # SWE-bench runner, metrics, trajectory analysis
-docker/                # base sandbox image
 docs/architecture/     # design tokens and the diagram builder
 assets/banners/readme/ # README banner builder
 tests/

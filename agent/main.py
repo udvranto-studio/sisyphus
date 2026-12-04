@@ -183,7 +183,7 @@ def solve_one(issue_url: str, cfg: Config, args) -> int:
 
 
 def cli():
-    parser = argparse.ArgumentParser(prog="agent")
+    parser = argparse.ArgumentParser()   # prog: whichever command started it (sisyphus or agent)
     sub = parser.add_subparsers(dest="command", required=True)
 
     s = sub.add_parser("solve", help="Resolve a GitHub issue")

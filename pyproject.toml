@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "coding-agent"
+name = "sisyphus-agent"
 version = "0.1.0"
 description = "Autonomous GitHub issue resolver: reproduces a bug, fixes it in a Docker sandbox, and verifies the fix with tests."
 readme = "README.md"
@@ -23,10 +23,18 @@ gemini = ["google-genai>=3.7.0"]   # --provider gemini
 dev = ["pytest>=8.0.0"]
 
 [project.scripts]
-agent = "agent.main:cli"
+sisyphus = "agent.main:cli"
+agent = "agent.main:cli"   # older name, kept so existing commands keep working
+
+[project.urls]
+Homepage = "https://github.com/udvranto-studio/sisyphus"
+Issues = "https://github.com/udvranto-studio/sisyphus/issues"
 
 [tool.setuptools.packages.find]
 include = ["agent*", "evaluation*"]
+
+[tool.setuptools.package-data]
+"agent.sandbox" = ["Dockerfile.base"]   # the sandbox base image, built on first run
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -364,7 +364,7 @@ def test_base_image_is_built_when_missing(monkeypatch):
     env_builder.ensure_base_image(Config())
     (build,) = builds(fake)
     assert build[build.index("-t") + 1] == "coding-agent-base"
-    assert build[build.index("-f") + 1].endswith("docker/Dockerfile.base")
+    assert build[build.index("-f") + 1].endswith("agent/sandbox/Dockerfile.base")
     env_builder.ensure_base_image(Config())          # second call: already present, no rebuild
     assert len(builds(fake)) == 1
 
