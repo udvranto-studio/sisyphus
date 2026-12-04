@@ -78,7 +78,13 @@ TOOL_SCHEMAS = [
 
 
 def _finish(ctx, status, summary):
-    ctx.state.finished = True
+    state = ctx.state
+    # Refuse one unverified "done" so the agent runs the evidence `resolved` needs; a second call ends the run.
+    if status == "done" and state.source_edits and not state.verified() and not state.finish_refused:
+        state.finish_refused = True
+        return ("Not finished: the fix is not verified yet. After your last edit, rerun the reproduction "
+                "test(s) and run run_tests with scope='full', then call finish again.")
+    state.finished = True
     ctx.state.finish_status = status
     ctx.state.finish_summary = summary
     return "Recorded. Ending the run."

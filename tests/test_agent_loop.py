@@ -78,3 +78,15 @@ def test_logger_appends_events_then_saves_one_json(tmp_path):
     saved = json.loads((tmp_path / "t.json").read_text())
     assert saved["meta"]["status"] == "done" and len(saved["events"]) == 2
     assert not log.events_path.exists()
+
+
+def test_unverified_done_is_refused_once(tmp_path):
+    replies = [
+        reply(tool_call("1", "str_replace", path="a.py", old_str="x = 1", new_str="x = 2")),
+        reply(tool_call("2", "finish", status="done", summary="first")),
+        reply(tool_call("3", "finish", status="done", summary="second")),
+    ]
+    ctx, state, cost, logger, issue, llm = build(tmp_path, replies)
+    outcome = run_agent(issue, ctx, llm, cost, logger, StrategyManager(ctx.config))
+    assert outcome.reason == "agent_finished"
+    assert state.finish_refused and state.finish_summary == "second"

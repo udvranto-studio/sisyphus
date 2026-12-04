@@ -27,3 +27,6 @@ agent = "agent.main:cli"
 
 [tool.setuptools.packages.find]
 include = ["agent*", "evaluation*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -21,6 +21,7 @@ class AgentState:
     finished: bool = False
     finish_status: str = ""
     finish_summary: str = ""
+    finish_refused: bool = False
     _seq: int = 0
     _last_source_edit_seq: int = -1
     _baseline: int = 0   # test_runs index where the current attempt starts
