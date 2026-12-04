@@ -52,6 +52,43 @@ cd sisyphus
 pip install -e ".[dev]"
 ```
 
+Installing works without Git or Docker, but solving an issue needs both: Git clones the repository and Docker runs its code in the sandbox, so Docker must be running.
+
+### Installing on Arch Linux
+
+Arch blocks `pip install` outside a virtual environment, so install the command with pipx:
+
+```bash
+sudo pacman -S --needed python python-pipx git docker
+sudo systemctl enable --now docker
+sudo usermod -aG docker $USER     # use Docker without sudo; log out and back in afterwards
+pipx ensurepath                   # then open a new terminal
+pipx install sisyphus-agent
+sisyphus
+```
+
+Upgrade later with `pipx upgrade sisyphus-agent`. Debian and Ubuntu work the same way, with `sudo apt install pipx git docker.io` in place of the pacman line.
+
+### Installing on Windows
+
+1. Install [Python 3.11+](https://www.python.org/downloads/) (tick **Add python.exe to PATH**), [Git for Windows](https://git-scm.com/download/win) and [Docker Desktop](https://www.docker.com/products/docker-desktop/) (keep the default Linux containers with WSL 2). Start Docker Desktop before a run.
+2. Turn on long file paths once, in **PowerShell as Administrator**. Without it the install fails with `OSError: [Errno 2] No such file or directory` on a long file inside the `anthropic` package, especially with Python from the Microsoft Store, which installs packages in a very deep folder:
+
+   ```powershell
+   New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
+   ```
+
+   Without administrator rights, install into a short folder instead: `python -m venv C:\sis`, then `C:\sis\Scripts\pip install sisyphus-agent`, and run `C:\sis\Scripts\sisyphus`.
+3. In a normal terminal:
+
+   ```powershell
+   python -m pip install sisyphus-agent
+   python -m agent.main
+   ```
+
+   `python -m agent.main` is the same as `sisyphus`. Use it when pip warns that its `Scripts` folder "is not on PATH", which makes `sisyphus` unknown to the terminal.
+4. Put your keys in `%USERPROFILE%\.sisyphus\.env`, for example with `mkdir $HOME\.sisyphus -Force; notepad $HOME\.sisyphus\.env`.
+
 Run `sisyphus` (or `./run.sh` in a checkout) with no link to start an interactive session: it shows the agent's name with the provider and model in use, then asks for the issue link:
 
 ```
