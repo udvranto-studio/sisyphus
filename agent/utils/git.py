@@ -4,7 +4,9 @@ import subprocess
 # tampered .git/config cannot make the host run hook scripts or an fsmonitor command.
 # Primary defense is that .git is never writable by the agent (see file_viewer.safe_path and the
 # read-only .git mount in docker_manager); this is the second layer.
-HARDENING = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
+# core.autocrlf=false: Git for Windows would otherwise check files out with CRLF, and the Linux
+# sandbox would then see every file as modified.
+HARDENING = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.autocrlf=false"]
 
 
 def run_git(*args: str, repo=None) -> subprocess.CompletedProcess:
