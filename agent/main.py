@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from agent.analysis.patch_validator import validate_patch
-from agent.config import DATA, ROOT, Config
+from agent.config import ENV_FILE, Config
 from agent.core.agent_loop import RunOutcome, run_agent
 from agent.core.state import AgentState
 from agent.core.strategy_manager import StrategyManager
@@ -16,6 +16,7 @@ from agent.llm.llm_client import make_llm_client
 from agent.sandbox.docker_manager import DockerSandbox
 from agent.sandbox.env_builder import build_image
 from agent.sandbox.resource_limits import ResourceLimits
+from agent.setup import run_setup
 from agent.tools.registry import ToolContext
 from agent.tools.repo_map import build_repo_map
 from agent.tools.test_runner import run_tests
@@ -124,25 +125,46 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
     )
 
 
-def solve(args) -> int:
+def provider_problem(cfg: Config) -> str:
+    """Why the configured provider can't be used yet, or "" when it can."""
+    if cfg.api_key_required and not cfg.api_key:
+        return (f"{cfg.api_key_env} is not set for provider '{cfg.provider}'.\n"
+                f"Run `sisyphus config` to choose a provider, add it to {ENV_FILE} as "
+                f"{cfg.api_key_env}=..., or export it in your shell.\n"
+                f"To use a model on your own machine instead: --provider local --model <name>.")
+    return ""
+
+
+def load_config(args) -> Config | None:
+    """Build the Config; at a terminal, run setup once when the provider isn't usable yet."""
     overrides = {k: v for k, v in (("provider", args.provider), ("model", args.model)) if v}
-    try:
-        cfg = Config(**overrides)
-    except ValueError as e:
-        print(e)
+    for attempt in range(2):
+        try:
+            cfg = Config(**overrides)
+            problem = provider_problem(cfg)
+        except ValueError as e:
+            problem = str(e)
+        if not problem:
+            return cfg
+        print(problem)
+        if attempt or not sys.stdin.isatty():
+            return None
+        try:
+            run_setup()
+        except (KeyboardInterrupt, EOFError):
+            print("\nSetup cancelled.")
+            return None
+    return None
+
+
+def solve(args) -> int:
+    cfg = load_config(args)
+    if cfg is None:
         return 1
     cfg.max_steps = args.max_steps
     cfg.max_cost_usd = args.max_cost
     cfg.timeout_seconds = args.timeout
     cfg.reproduce_first = not args.no_reproduce
-
-    if cfg.api_key_required and not cfg.api_key:
-        env_file = ROOT / ".env" if DATA.parent == ROOT else DATA / ".env"   # where config.py loads it from
-        print(f"{cfg.api_key_env} is not set for provider '{cfg.provider}'.\n"
-              f"Add it to {env_file} as {cfg.api_key_env}=..., or export it in your shell.\n"
-              f"To use a model on your own machine instead: --provider local --model <name> "
-              f"(or LLM_PROVIDER=local and LLM_MODEL=<name> in that file).")
-        return 1
 
     show_banner(cfg, plain=args.plain)
     if args.issue_url:   # one-shot: scripts and CI get the run's exit code
@@ -203,11 +225,20 @@ def cli():
     s.add_argument("--model", default=None, help="Model id (default: the provider's default model)")
     s.add_argument("--plain", action="store_true", help="Plain line-by-line output instead of the live view")
 
+    sub.add_parser("config", help="Choose the model provider and save it")
+
     # `agent` and `agent --flags` mean `agent solve`, which asks for the issue link.
     argv = sys.argv[1:]
-    if not argv or argv[0] not in ("solve", "-h", "--help"):
+    if not argv or argv[0] not in ("solve", "config", "-h", "--help"):
         argv = ["solve", *argv]
     args = parser.parse_args(argv)
+    if args.command == "config":
+        try:
+            run_setup()
+        except (KeyboardInterrupt, EOFError):
+            print("\nSetup cancelled.")
+            sys.exit(1)
+        sys.exit(0)
     sys.exit(solve(args))
 
 
