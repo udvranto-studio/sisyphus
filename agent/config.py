@@ -7,7 +7,8 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 # A source checkout keeps runs and settings in the checkout; a pip install uses ~/.sisyphus.
 DATA = ROOT / "data" if (ROOT / "pyproject.toml").is_file() else Path.home() / ".sisyphus"
-load_dotenv(ROOT / ".env" if DATA.parent == ROOT else DATA / ".env")
+ENV_FILE = ROOT / ".env" if DATA.parent == ROOT else DATA / ".env"
+load_dotenv(ENV_FILE)
 
 
 # Per provider: default model and its prices in USD per million tokens

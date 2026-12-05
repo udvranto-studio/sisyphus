@@ -35,14 +35,19 @@ Requirements: Python 3.11+, Docker (the daemon running and usable by your user),
 
 ```bash
 pip install sisyphus-agent
-
-export ANTHROPIC_API_KEY=sk-ant-...
-export GITHUB_TOKEN=ghp_...        # optional: higher API rate limits, private repos, --open-pr
-
 sisyphus
 ```
 
-To keep the keys instead of exporting them in every shell, put them in `~/.sisyphus/.env`, one `NAME=value` per line. Runs are saved under `~/.sisyphus/` too. `pipx install sisyphus-agent` installs the command in its own environment.
+On the first run it asks which model to use (Anthropic, Gemini, or a local model through Ollama), takes the API key or model name, and saves the answer in `~/.sisyphus/.env`. Run `sisyphus config` to change it later.
+
+Scripts and CI get no prompt: export the settings instead, or put them in `~/.sisyphus/.env`, one `NAME=value` per line:
+
+```bash
+export ANTHROPIC_API_KEY=sk-ant-...
+export GITHUB_TOKEN=ghp_...        # optional: higher API rate limits, private repos, --open-pr
+```
+
+Runs are saved under `~/.sisyphus/` too. `pipx install sisyphus-agent` installs the command in its own environment.
 
 To work on the code, install from a checkout instead. Settings then go in `.env` at the project root and runs under `data/`:
 
@@ -87,7 +92,7 @@ Upgrade later with `pipx upgrade sisyphus-agent`. Debian and Ubuntu work the sam
    ```
 
    `python -m agent.main` is the same as `sisyphus`. Use it when pip warns that its `Scripts` folder "is not on PATH", which makes `sisyphus` unknown to the terminal.
-4. Put your keys in `%USERPROFILE%\.sisyphus\.env`, for example with `mkdir $HOME\.sisyphus -Force; notepad $HOME\.sisyphus\.env`.
+4. On the first run it asks which model to use and saves the answer in `%USERPROFILE%\.sisyphus\.env`. `python -m agent.main config` changes it later.
 
 Run `sisyphus` (or `./run.sh` in a checkout) with no link to start an interactive session: it shows the agent's name with the provider and model in use, then asks for the issue link:
 
@@ -151,9 +156,8 @@ data/
 Gemini works as a drop-in alternative to Claude, including on Google's free tier:
 
 ```bash
-pip install "sisyphus-agent[gemini]"     # in a checkout: pip install -e ".[gemini]"
-export GEMINI_API_KEY=...          # from Google AI Studio
-sisyphus solve https://github.com/owner/repo/issues/123 --provider gemini
+sisyphus config                    # pick 2) Gemini and paste the key from Google AI Studio
+sisyphus solve https://github.com/owner/repo/issues/123
 ```
 
 The default model is `gemini-3.8-flash`. Two things to know about the free tier: Google may use what you send (here, the repository's code) to improve its products, so use it for public code; and its per-minute limits are low, so the client waits and retries when it hits them. Cost is shown as $0 because free-tier prices are used; set the `price_*` fields if you are on the paid tier. The prompts were written for Claude, so results with Gemini can differ.
@@ -199,7 +203,7 @@ Models run without a GPU too, but much more slowly. If your machine is too small
    sisyphus solve https://github.com/owner/repo/issues/123 --provider local --model qwen2.5-coder:32b
    ```
 
-To skip the flags every time, put `LLM_PROVIDER=local` and `LLM_MODEL=qwen2.5-coder:32b` in `.env` (`~/.sisyphus/.env` for a pip install).
+To skip the flags every time, run `sisyphus config` and pick 3) Local model: it lists the models Ollama has installed and saves your choice.
 
 #### Tuning a model for the agent
 
