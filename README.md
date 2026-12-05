@@ -5,6 +5,11 @@
 # sisyphus
 
 [![CI](https://github.com/udvranto-studio/sisyphus/actions/workflows/ci.yml/badge.svg)](https://github.com/udvranto-studio/sisyphus/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/sisyphus-agent)](https://pypi.org/project/sisyphus-agent/)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
+[![Downloads](https://img.shields.io/pypi/dm/sisyphus-agent)](https://pypistats.org/packages/sisyphus-agent)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Providers](https://img.shields.io/badge/LLM-Claude%20%7C%20Gemini%20%7C%20Ollama-8A2BE2)](#configuration)
 
 An autonomous agent that turns a GitHub issue into a verified pull request. It reproduces the bug with a failing test, fixes it in a Docker sandbox, and only calls an issue resolved when the tests pass with no new failures.
 
@@ -31,14 +36,27 @@ The run stops when the fix is verified, the agent calls `finish`, the same failu
 
 ## Quick start
 
-Requirements: Python 3.11+, Docker (the daemon running and usable by your user), and an API key for Anthropic or Google Gemini (see [Using Gemini](#using-gemini)), or a model running on your own machine (see [Using a local model](#using-a-local-model)).
+Requirements: Python 3.11+, Docker (the daemon running and usable by your user), and one of: an Anthropic API key, a Google Gemini API key (see [Using Gemini](#using-gemini)), or a model running on your own machine (see [Using a local model](#using-a-local-model)). You don't need to set anything up beforehand: the first run asks.
 
 ```bash
 pip install sisyphus-agent
 sisyphus
 ```
 
-On the first run it asks which model to use (Anthropic, Gemini, or a local model through Ollama), takes the API key or model name, and saves the answer in `~/.sisyphus/.env`. Run `sisyphus config` to change it later.
+On the first run it asks which model to use, takes what that provider needs, and saves the answer in `~/.sisyphus/.env`:
+
+```
+Which model should Sisyphus use?
+  1) Anthropic (Claude)  – needs an API key
+  2) Gemini              – needs an API key (free tier available)
+  3) Local model (Ollama) – runs on your machine, no key
+Choice [1/2/3] (1): 3
+Server address (http://localhost:11434/v1):
+Model [qwen2.5-coder:32b/llama3.1:8b] (qwen2.5-coder:32b):
+Saved to ~/.sisyphus/.env. Change it any time with: sisyphus config
+```
+
+API keys are typed hidden; pressing Enter at the key prompt keeps a key that is already saved. For a local model it lists the models Ollama has installed; if Ollama can't be reached it says so and asks for the model name. Run `sisyphus config` to switch provider, key or model later. Flags (`--provider`, `--model`) always override the saved choice for that run.
 
 Scripts and CI get no prompt: export the settings instead, or put them in `~/.sisyphus/.env`, one `NAME=value` per line:
 
@@ -133,6 +151,8 @@ In a terminal, the run shows a live panel: step, cost and time budgets, whether 
 | `--model ID` | provider default | Model to use (or set `LLM_MODEL`) |
 | `--plain` | off | One line per step instead of the live view (used automatically when output is not a terminal) |
 
+`sisyphus config` opens the provider menu again and saves the new choice.
+
 ### Results
 
 | Status | Meaning | Exit code |
@@ -195,15 +215,15 @@ Models run without a GPU too, but much more slowly. If your machine is too small
 
    If Ollama already runs as a system service, stop it first (`sudo systemctl stop ollama`), or set the variable in the service (`sudo systemctl edit ollama`, then add `Environment="OLLAMA_CONTEXT_LENGTH=32768"`).
 
-4. In another terminal, install the project and run it:
+4. In another terminal, install the project and run it. Pick 3) Local model when it asks; it lists the models Ollama has installed:
 
    ```bash
    python -m venv .venv && source .venv/bin/activate
    pip install sisyphus-agent
-   sisyphus solve https://github.com/owner/repo/issues/123 --provider local --model qwen2.5-coder:32b
+   sisyphus
    ```
 
-To skip the flags every time, run `sisyphus config` and pick 3) Local model: it lists the models Ollama has installed and saves your choice.
+   For a one-off run without changing the saved choice: `sisyphus solve <url> --provider local --model qwen2.5-coder:32b`.
 
 #### Tuning a model for the agent
 
@@ -233,16 +253,15 @@ If a stronger machine (a desktop with a GPU, or a cloud server) is available, ru
 ollama pull qwen2.5-coder:32b
 OLLAMA_HOST=0.0.0.0 OLLAMA_CONTEXT_LENGTH=32768 ollama serve
 
-# on your computer
-export LOCAL_BASE_URL=http://<gpu-machine-ip>:11434/v1
-sisyphus solve https://github.com/owner/repo/issues/123 --provider local --model qwen2.5-coder:32b
+# on your computer: pick 3) Local model and enter http://<gpu-machine-ip>:11434/v1 as the server address
+sisyphus config
 ```
 
 Ollama has no authentication, so keep it reachable only from your own network or over a VPN, never from the open internet.
 
 #### Other servers
 
-Point `LOCAL_BASE_URL` at the server: LM Studio `http://localhost:1234/v1`, llama.cpp `http://localhost:8080/v1`, vLLM `http://localhost:8000/v1` (default: Ollama's `http://localhost:11434/v1`). Set `LOCAL_API_KEY` if the server was started with a key, and give the model a context window of 32k tokens or more.
+Enter the server's address in `sisyphus config` (or set `LOCAL_BASE_URL`): LM Studio `http://localhost:1234/v1`, llama.cpp `http://localhost:8080/v1`, vLLM `http://localhost:8000/v1` (default: Ollama's `http://localhost:11434/v1`). Set `LOCAL_API_KEY` if the server was started with a key, and give the model a context window of 32k tokens or more.
 
 #### What to expect
 
@@ -253,7 +272,7 @@ Point `LOCAL_BASE_URL` at the server: LM Studio `http://localhost:1234/v1`, llam
 
 ## Configuration
 
-Defaults live in [`agent/config.py`](agent/config.py). The main settings:
+Defaults live in [`agent/config.py`](agent/config.py). Each can be overridden by an environment variable or a line in `.env` (`~/.sisyphus/.env` for a pip install, the project root in a checkout); `sisyphus config` writes `LLM_PROVIDER`, `LLM_MODEL`, `LOCAL_BASE_URL` and the API key there for you. Variables exported in the shell take precedence over `.env`. The main settings:
 
 | Setting | Default | Notes |
 |---------|---------|-------|
@@ -296,10 +315,10 @@ The agent sees only the problem statement, never the hidden tests. `--dataset sw
 
 ```bash
 pip install -e ".[dev]"
-pytest
+python -m pytest
 ```
 
-The tests cover the agent loop, stopping rules, the pytest output parser, the file editor, sandbox sync and the security guards, and run without Docker or an API key.
+The tests cover the agent loop, stopping rules, the pytest output parser, the file editor, sandbox sync, the security guards and the first-run setup, and run without Docker or an API key.
 
 ### CI and releases
 
@@ -315,7 +334,8 @@ The tests cover the agent loop, stopping rules, the pytest output parser, the fi
 
 ```
 agent/
-├── main.py            # CLI and run_task()
+├── main.py            # CLI (solve, config) and run_task()
+├── setup.py           # first-run provider menu, writes .env
 ├── config.py          # settings, budgets, pricing
 ├── core/              # agent loop, state, stopping criteria, nudges
 ├── llm/               # Anthropic, Gemini and local-model clients, prompts
