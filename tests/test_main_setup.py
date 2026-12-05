@@ -70,3 +70,9 @@ def test_cli_config_subcommand(setup_calls, monkeypatch):
     with pytest.raises(SystemExit) as exit_:
         main.cli()
     assert exit_.value.code == 0 and len(setup_calls) == 1
+
+
+def test_flag_problem_skips_setup(setup_calls, monkeypatch, capsys):
+    tty(monkeypatch, True)
+    assert load_config(args(provider="gemini")) is None and setup_calls == []
+    assert "GEMINI_API_KEY is not set" in capsys.readouterr().out

@@ -18,9 +18,18 @@ def env(tmp_path, monkeypatch):
     return tmp_path / ".env"
 
 
+ENTER = object()   # an empty reply: Rich then returns the prompt's default
+
+
 def answer(monkeypatch, *answers, models=None):
     it = iter(answers)
-    monkeypatch.setattr(setup.Prompt, "ask", lambda *a, **k: next(it))
+
+    def ask(*a, **k):
+        reply = next(it)
+        if isinstance(reply, BaseException):
+            raise reply
+        return k.get("default") if reply is ENTER else reply
+    monkeypatch.setattr(setup.Prompt, "ask", ask)
     monkeypatch.setattr(setup, "ollama_models", lambda url: models)
 
 
@@ -90,3 +99,16 @@ def test_ollama_models_connection_error(monkeypatch):
         raise requests.ConnectionError()
     monkeypatch.setattr(requests, "get", boom)
     assert ollama_models("http://h:11434/v1") is None
+
+
+def test_local_enter_at_model_name_does_not_crash(env, monkeypatch):
+    answer(monkeypatch, "3", "http://localhost:11434/v1", ENTER, models=None)
+    run_setup(env)
+    assert dotenv_values(env)["LLM_MODEL"] == ""
+
+
+def test_cancel_midway_writes_nothing(env, monkeypatch):
+    answer(monkeypatch, "3", "http://other:11434/v1", KeyboardInterrupt(), models=None)
+    with pytest.raises(KeyboardInterrupt):
+        run_setup(env)
+    assert "LOCAL_BASE_URL" not in dotenv_values(env) and "LOCAL_BASE_URL" not in os.environ

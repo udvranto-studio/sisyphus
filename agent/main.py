@@ -147,7 +147,7 @@ def load_config(args) -> Config | None:
         if not problem:
             return cfg
         print(problem)
-        if attempt or not sys.stdin.isatty():
+        if attempt or overrides or not sys.stdin.isatty():   # flags win over the menu, so don't ask
             return None
         try:
             run_setup()

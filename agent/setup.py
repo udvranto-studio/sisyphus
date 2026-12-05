@@ -35,9 +35,7 @@ def run_setup(env_file: Path = ENV_FILE) -> None:
     env_file.parent.mkdir(parents=True, exist_ok=True)
     env_file.touch()
 
-    def save(name: str, value: str) -> None:
-        set_key(env_file, name, value, quote_mode="never")
-        os.environ[name] = value
+    values = {}   # saved together at the end, so cancelling midway writes nothing
 
     console.print("\n[bold]Which model should Sisyphus use?[/bold]")
     for i, (_, label, _) in enumerate(CHOICES, 1):
@@ -52,13 +50,13 @@ def run_setup(env_file: Path = ENV_FILE) -> None:
         hint = " (Enter keeps the saved one)" if has_key else ""
         key = Prompt.ask(f"{key_env}{hint}", password=True, default="", show_default=False).strip()
         if key:
-            save(key_env, key)
+            values[key_env] = key
         elif not has_key:
             console.print(f"[yellow]No key entered; set {key_env} later with: sisyphus config[/yellow]")
-        save("LLM_MODEL", "")   # the provider's default model
+        values["LLM_MODEL"] = ""   # the provider's default model
     else:
         url = Prompt.ask("Server address", default=os.getenv("LOCAL_BASE_URL") or DEFAULT_LOCAL_URL).strip()
-        save("LOCAL_BASE_URL", url)
+        values["LOCAL_BASE_URL"] = url
         models = ollama_models(url)
         if models is None:
             console.print(f"[yellow]Could not reach Ollama at {url}. Is `ollama serve` running?[/yellow]")
@@ -68,8 +66,11 @@ def run_setup(env_file: Path = ENV_FILE) -> None:
         if models:
             model = Prompt.ask("Model", choices=models, default=models[0])
         else:
-            model = Prompt.ask("Model name", default=os.getenv("LLM_MODEL") or None).strip()
-        save("LLM_MODEL", model)
+            model = Prompt.ask("Model name", default=os.getenv("LLM_MODEL", "")).strip()
+        values["LLM_MODEL"] = model
 
-    save("LLM_PROVIDER", provider)
+    values["LLM_PROVIDER"] = provider
+    for name, value in values.items():
+        set_key(env_file, name, value, quote_mode="never")
+        os.environ[name] = value
     console.print(f"Saved to {env_file}. Change it any time with: [bold]sisyphus config[/bold]\n")
