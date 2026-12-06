@@ -149,6 +149,7 @@ In a terminal, the run shows a live panel: step, cost and time budgets, whether 
 | `--no-reproduce` | off | Skip the reproduce-first requirement |
 | `--provider NAME` | `anthropic` | `anthropic`, `gemini` or `local` (or set `LLM_PROVIDER`) |
 | `--model ID` | provider default | Model to use (or set `LLM_MODEL`) |
+| `--sandbox NAME` | `docker` | `docker`, or `bwrap` to run without Docker on Linux (or set `SISYPHUS_SANDBOX`); see [Running without Docker](#running-without-docker) |
 | `--plain` | off | One line per step instead of the live view (used automatically when output is not a terminal) |
 
 `sisyphus config` opens the provider menu again and saves the new choice.
@@ -167,9 +168,21 @@ Everything a run produces goes under `~/.sisyphus/` (`data/` in a checkout):
 data/
 ├── repos/                # cloned repositories
 ├── patches/              # <run-id>.diff, the final patch
+├── envs/                 # --sandbox bwrap: one environment per repository commit
 ├── trajectories/         # <run-id>.json, every step, tool call, test run and cost (<run-id>.events.jsonl while running)
 └── benchmark_results/    # SWE-bench runs
 ```
+
+### Running without Docker
+
+On Linux, `--sandbox bwrap` runs the repository's code under [bubblewrap](https://github.com/containers/bubblewrap) instead of Docker:
+
+```bash
+sudo pacman -S bubblewrap ripgrep     # Debian/Ubuntu: sudo apt install bubblewrap ripgrep
+sisyphus solve https://github.com/owner/repo/issues/123 --sandbox bwrap
+```
+
+The code sees a read-only view of the system (`/usr`, `/etc`), its own copy of the repository and its own virtualenv, with no network and no access to your home folder. Dependencies are installed with your own Python (3.11+) and cached in `~/.sisyphus/envs/`. This is weaker than Docker: it shares your system's tools and Python, and only memory is limited, not CPU or the number of processes. Use Docker for repositories you don't trust. Bubblewrap needs unprivileged user namespaces, which most distributions allow.
 
 ### Using Gemini
 

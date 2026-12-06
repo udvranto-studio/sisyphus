@@ -13,6 +13,7 @@ from agent.github.issue_fetcher import fetch_issue
 from agent.github.pr_creator import create_pr
 from agent.github.repo_cloner import clone_repo
 from agent.llm.llm_client import make_llm_client
+from agent.sandbox.bwrap_sandbox import BwrapSandbox, build_env
 from agent.sandbox.docker_manager import DockerSandbox
 from agent.sandbox.env_builder import build_image
 from agent.sandbox.resource_limits import ResourceLimits
@@ -54,8 +55,13 @@ def run_task(issue, repo_path, cfg: Config, open_pr: bool = False, run_id: str |
     state = AgentState(require_repro=cfg.reproduce_first)
 
     view.phase("Building sandbox image")
-    image_tag = build_image(repo_path, cfg)
-    sandbox = DockerSandbox(image_tag, repo_path, ResourceLimits.from_config(cfg))
+    limits = ResourceLimits.from_config(cfg)
+    if cfg.sandbox == "bwrap":
+        image_tag = ""   # nothing for the benchmark runner to delete; envs stay cached in cfg.envs_dir
+        sandbox = BwrapSandbox(build_env(repo_path, cfg), repo_path, limits)
+    else:
+        image_tag = build_image(repo_path, cfg)
+        sandbox = DockerSandbox(image_tag, repo_path, limits)
     view.phase("Starting sandbox")
     sandbox.start()
     try:
@@ -165,6 +171,7 @@ def solve(args) -> int:
     cfg.max_cost_usd = args.max_cost
     cfg.timeout_seconds = args.timeout
     cfg.reproduce_first = not args.no_reproduce
+    cfg.sandbox = args.sandbox or cfg.sandbox
 
     show_banner(cfg, plain=args.plain)
     if args.issue_url:   # one-shot: scripts and CI get the run's exit code
@@ -223,6 +230,8 @@ def cli():
     s.add_argument("--provider", choices=["anthropic", "gemini", "local"], default=None,
                    help="LLM provider (default: $LLM_PROVIDER or anthropic)")
     s.add_argument("--model", default=None, help="Model id (default: the provider's default model)")
+    s.add_argument("--sandbox", choices=["docker", "bwrap"], default=None,
+                   help="Where the repo's code runs: docker (default) or bwrap (Linux, no Docker needed)")
     s.add_argument("--plain", action="store_true", help="Plain line-by-line output instead of the live view")
 
     sub.add_parser("config", help="Choose the model provider and save it")
