@@ -51,7 +51,8 @@ class Config:
     price_cache_write_per_mtok: float | None = None
     price_cache_read_per_mtok: float | None = None
 
-    # sandbox
+    # sandbox: "docker", or "bwrap" (bubblewrap, Linux only, no Docker needed). Env SISYPHUS_SANDBOX.
+    sandbox: str = field(default_factory=lambda: os.getenv("SISYPHUS_SANDBOX", "docker"))
     base_image: str = "coding-agent-base"
     sandbox_cpus: float = 2.0
     sandbox_memory: str = "4g"
@@ -66,6 +67,7 @@ class Config:
     repos_dir: Path = DATA / "repos"
     trajectories_dir: Path = DATA / "trajectories"
     patches_dir: Path = DATA / "patches"
+    envs_dir: Path = DATA / "envs"            # bwrap sandbox environments, one per repo commit
     results_dir: Path = DATA / "benchmark_results"
 
     # secrets (host only, never passed into the container)
@@ -80,6 +82,8 @@ class Config:
     local_timeout: int = 600          # seconds for one reply; local models can be slow
 
     def __post_init__(self):
+        if self.sandbox not in ("docker", "bwrap"):
+            raise ValueError(f"unknown sandbox {self.sandbox!r}; expected docker or bwrap")
         if self.provider not in PROVIDERS:
             raise ValueError(f"unknown provider {self.provider!r}; expected one of {', '.join(PROVIDERS)}")
         default_model, prices = PROVIDERS[self.provider]
